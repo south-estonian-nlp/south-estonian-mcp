@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from .config import load_settings
+from .south_estonian_wordnet import SouthEstonianWordNet, WordNetRelation
 from .tools import VroTools
 
 
@@ -248,6 +249,39 @@ def create_server() -> Any:
         optional `lang`) and/or a direct `concept`.
         """
         return tools.find_cognates(word=word, lang=lang, concept=concept, limit=limit)
+
+    wordnet = SouthEstonianWordNet(settings.wordnet_xml)
+    if wordnet.available():
+
+        @_tool()
+        def lookup_south_estonian_wordnet(
+            word: str,
+            lang: SouthEstonianLang,
+            pos: str | None = None,
+            limit: int = 10,
+        ) -> dict[str, Any]:
+            """Look up a lemma in the South Estonian WordNet (LE-WordNet).
+
+            Returns separate senses with same-variety synonyms, cross-variety
+            equivalents, part of speech, EstWN/ILI synset IDs, and Estonian
+            (EstWN 2.7) and English (OEWN 2024) definitions. Use a dictionary
+            lemma for inflected forms. Limit up to 50 senses.
+            """
+            return wordnet.lookup(word, lang, pos, limit)
+
+        @_tool()
+        def get_south_estonian_wordnet_relations(
+            synset_id: str,
+            lang: SouthEstonianLang,
+            relation: WordNetRelation | None = None,
+            limit: int = 10,
+        ) -> dict[str, Any]:
+            """Find direct antonyms, hypernyms (broader), or hyponyms (narrower).
+
+            Pass a synset_id from lookup_south_estonian_wordnet and the same
+            variety. Defaults to all three relation types. Limit up to 50 targets.
+            """
+            return wordnet.relations(synset_id, lang, relation, limit)
 
     @_tool()
     def get_word_usage_examples(

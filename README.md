@@ -53,7 +53,7 @@ On Debian or Ubuntu, `make setup` also installs the optional GiellaLT binaries a
 
 | Task | Tools |
 | --- | --- |
-| Find a form or meaning | `lookup_words`, `search_dictionary_semantic`, `find_cognates` |
+| Find a form or meaning | `lookup_words`, `search_dictionary_semantic`, `find_cognates`, `lookup_south_estonian_wordnet`, `get_south_estonian_wordnet_relations` |
 | Find real usage or human translations | `search_corpus`, `get_word_usage_examples`, `search_parallel_examples`, `word_exists_in_bag` |
 | Review a draft | `lint_text`, `check_purity_with_rules`, `find_unknown_words`, `find_unrecognized_words`, `count_text` |
 | Analyze and generate forms *(optional GiellaLT)* | `analyze_word`, `generate_forms`, `generate_paradigm`, `suggest_correction` |

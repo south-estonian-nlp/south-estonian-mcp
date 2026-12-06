@@ -14,6 +14,12 @@ in the [source manifest](src/vro_mcp/sources-public.json) and the archive's
 NOTICE. The archive bundles both applicable license texts. Wikidata
 labels, titles, and item identifiers are CC0.
 
+## South Estonian WordNet (`lewn-public.xml`)
+
+The bundled `lewn-public.xml` (LE-WordNet `v0.1.0`) is licensed under
+**CC BY 4.0** and links to **Estonian Wordnet 2.7.0** (University of Tartu,
+Princeton WordNet License) and **Open English WordNet 2024 / CILI** (CC BY 4.0).
+
 ## GiellaLT and optional models
 
 The separate `giella-v1` archive distributes the compiled Võro GiellaLT
