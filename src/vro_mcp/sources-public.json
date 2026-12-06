@@ -296,9 +296,9 @@
     "website_scrape": true,
     "changes": "Extracted and segmented text from captured HTML pages."
   },
-  "mulgimaa_rescrape": {
+  "mulgimaa_portal": {
     "kind": "corpus",
-    "title": "Mulgimaa portaal (rescrape)",
+    "title": "Mulgimaa portaal",
     "credit": "Original authors and site publishers",
     "url": "https://mki.mulgimaa.ee/",
     "license": "unknown",

@@ -131,6 +131,39 @@ def import_estonian_ids(output, path):
     print(f"Added {len(rows)} standard Estonian IDS glosses by concept ID")
 
 
+def import_mulk_muigas(output, path):
+    """Import the cleaned Public Domain Mulk muigas stories, replacing older OCR rows."""
+    policy = SOURCES["mulk_muigas"]
+    next_id = output.execute("SELECT coalesce(max(id), 0) FROM corpus_units").fetchone()[0]
+    units = []
+    docs = []
+    with path.open(encoding="utf-8") as stream:
+        for line in stream:
+            row = json.loads(line)
+            stable_id = row["stable_id"]
+            doc_id = f"mulk_muigas:{stable_id}"
+            title = (row.get("title") or "").strip() or policy["title"]
+            paragraphs = [p.strip() for p in (row.get("text") or "").splitlines() if p.strip()]
+            if not paragraphs:
+                continue
+            docs.append((doc_id, title, policy["credit"], policy["url"]))
+            for idx, para in enumerate(paragraphs):
+                next_id += 1
+                digest = hashlib.sha1(f"{doc_id}:{idx}:{para}".encode("utf-8")).hexdigest()[:16]
+                units.append((next_id, f"{doc_id}:p:{idx}:{digest}", doc_id, idx, para))
+    output.executemany(
+        "INSERT INTO corpus_units (id, unit_id, lang, unit_level, doc_id, unit_idx, source_slug, "
+        "text, lid_lang, lid_conf) VALUES (?, ?, 'mulgi', 'paragraph', ?, ?, 'mulk_muigas', ?, 'mulgi', 0)",
+        units,
+    )
+    output.executemany(
+        "INSERT INTO corpus_documents (doc_id, title, author, source_url) VALUES (?, ?, ?, ?) "
+        "ON CONFLICT(doc_id) DO UPDATE SET title=excluded.title, author=excluded.author, source_url=excluded.source_url",
+        docs,
+    )
+    print(f"Imported {len(units)} mulk_muigas units across {len(docs)} stories from {path.name}")
+
+
 def document_credits(output, wiki_paths, metadata_paths):
     docs = dict(output.execute("SELECT DISTINCT doc_id,source_slug FROM corpus_units").fetchall())
     credits = {key: credit for key, credit in wiki_documents(wiki_paths) if key in docs}
@@ -176,7 +209,7 @@ def rebuild_cognates(output):
 
 
 def build(source_path, output_path, wiki_paths, metadata_paths, publisher_parallel, estonian_ids,
-          smugri_root=None, website_corpus_root=None):
+          smugri_root=None, website_corpus_root=None, mulk_muigas_jsonl=None):
     with closing(sqlite3.connect(source_path.resolve().as_uri() + "?mode=ro", uri=True)) as source:
         # All reads and coverage counts see the same source snapshot.
         source.execute("BEGIN")
@@ -184,6 +217,8 @@ def build(source_path, output_path, wiki_paths, metadata_paths, publisher_parall
             output.executescript((ROOT / "scripts/public_data_schema.sql").read_text())
             for slug, policy in SOURCES.items():
                 if policy.get("provider_import") or policy.get("website_scrape"):
+                    continue
+                if slug == "mulk_muigas" and mulk_muigas_jsonl:
                     continue
                 if policy["kind"] == "corpus":
                     copy_rows(source, output, "corpus_units", "source_slug = ?", (slug,))
@@ -206,6 +241,8 @@ def build(source_path, output_path, wiki_paths, metadata_paths, publisher_parall
             if estonian_ids:
                 import_estonian_ids(output, estonian_ids)
             document_credits(output, wiki_paths, metadata_paths)
+            if mulk_muigas_jsonl:
+                import_mulk_muigas(output, mulk_muigas_jsonl)
             if smugri_root:
                 print("smugri4", json.dumps(import_smugri4(output, smugri_root)))
             website_pages = website_page_credits(website_corpus_root, source) if website_corpus_root else {}
@@ -261,6 +298,8 @@ def main():
     parser.add_argument("--smugri-root", type=Path, help="Optional pinned TartuNLP Git snapshot for the noncommercial edition")
     parser.add_argument("--website-corpus-root", type=Path,
                         help="Include text backed by the corpus workspace's captured HTML pages")
+    parser.add_argument("--mulk-muigas-jsonl", type=Path,
+                        help="Optional cleaned Public Domain Mulk muigas JSONL replacing legacy OCR rows")
     parser.add_argument("--output", type=Path, default=ROOT / "data/south_estonian_public.db")
     args = parser.parse_args()
 
@@ -271,7 +310,7 @@ def main():
     with tempfile.TemporaryDirectory(dir=target.parent) as work:
         staged = Path(work) / target.name
         build(args.source, staged, args.wiki_dump, args.documents, args.publisher_parallel,
-              args.estonian_ids, args.smugri_root, args.website_corpus_root)
+              args.estonian_ids, args.smugri_root, args.website_corpus_root, args.mulk_muigas_jsonl)
         verify_public_data(staged)
         os.replace(staged, target)
 
