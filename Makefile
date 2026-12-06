@@ -70,7 +70,11 @@ package-data: ## Build the reviewed public dataset release archive
 	  if grep -Fq 'LICENSE-NC-SA' "$$stage/NOTICE"; then \
 	    cp data/LICENSE-NC-SA "$$stage/LICENSE-NC-SA"; files+=(LICENSE-NC-SA); \
 	  fi; \
-	  tar cJf $(DATA_ASSET) -C data south_estonian_public.db -C "$$stage" "$${files[@]}"
+	  data_files=(south_estonian_public.db); \
+	  if [ -f data/lewn-public.xml ]; then \
+	    data_files+=(lewn-public.xml); \
+	  fi; \
+	  tar cJf $(DATA_ASSET) -C data "$${data_files[@]}" -C "$$stage" "$${files[@]}"
 
 release-data: package-data ## Publish the public dataset as a GitHub release (DATA_TAG=...)
 	gh release create $(DATA_TAG) $(DATA_ASSET) \

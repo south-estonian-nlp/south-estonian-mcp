@@ -29,6 +29,7 @@ class Settings:
     speller_cmd: str
     grammar_cmd: str
     giella_share_dir: Path | None = None
+    wordnet_xml: Path | None = None
 
 
 def load_settings() -> Settings:
@@ -47,4 +48,5 @@ def load_settings() -> Settings:
         speller_cmd=_str_from_env("VRO_SPELLER_CMD", str(giella_bin / "spellcheck-vro")),
         grammar_cmd=_str_from_env("VRO_GRAMMAR_CMD", str(giella_bin / "grammar-check-vro")),
         giella_share_dir=_path_from_env("VRO_GIELLA_SHARE_DIR", REPO_ROOT / "data" / "giella-share"),
+        wordnet_xml=_path_from_env("VRO_WORDNET_XML", REPO_ROOT / "data" / "lewn-public.xml"),
     )
