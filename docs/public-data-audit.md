@@ -53,6 +53,10 @@ Public dictionary phrase entries total
 95,180, unchanged from v3. Independent acquisitions of newspaper,
 dictionary, and Facebook text retain their separate rights status.
 
+## Cleaned Mulk muigas refresh (data-v6-nc)
+
+This release replaces the legacy 27-unit OCR snapshot of *Mulk muigas: mulgi nallakogu* (Public Domain, DIGAR) with the cleaned 77-story extraction (`391` paragraph units) and normalizes the `mulgimaa_portal` source slug. Total public coverage is `278,251` corpus units (`199,395` Võro, `73,410` Seto, `5,446` Mulgi), `87,914` bilingual pairs, and `95,180` dictionary entries across all seven varieties.
+
 ## HTML website text and expanded word frequencies (data-v5-nc)
 
 This release adds 7,973 text units from 1,399 documents

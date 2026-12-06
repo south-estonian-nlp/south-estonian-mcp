@@ -36,5 +36,5 @@ Use a fresh GitHub release tag for each dataset revision, then update
 `VRO_DATA_TAG` defaults when publishing a new server version.
 
 ```sh
-make release-data DATA_TAG=data-v5-nc
+make release-data DATA_TAG=data-v6-nc
 ```
