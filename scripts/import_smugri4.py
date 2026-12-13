@@ -11,6 +11,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from vro_mcp.db import _norm_gloss, normalize_db_text
+from vro_mcp.umaleht_glyph_words import repair_text
 
 REVISION = "902597137be2310f03f5b33292cb01c7585d639b"
 BLOB_URL = f"https://huggingface.co/datasets/tartuNLP/smugri4-data/blob/{REVISION}/"
@@ -87,6 +88,7 @@ def insert_units(conn, units, credits):
 
 def import_monolingual(conn, snapshot: Snapshot, seen: set[tuple[str, str]]) -> dict:
     counts = {}
+    glyph_words_repaired = Counter()
     for slug, component, default_lang, field in MONOLINGUAL:
         units, credits = [], []
         skipped = Counter()
@@ -102,7 +104,10 @@ def import_monolingual(conn, snapshot: Snapshot, seen: set[tuple[str, str]]) -> 
                 for doc_idx, document in enumerate(records):
                     doc_id = f"{slug}:{file_id}:{container_idx}:{doc_idx}"
                     unit_count = len(units)
-                    for idx, paragraph in enumerate(document[field].splitlines()):
+                    # Uma Leht legacy-font glyphs (palïo = pall'o): see vro_mcp/umaleht_glyph_words.py
+                    body = repair_text(document[field], assume_damaged=slug == "smugri4_umaleht")
+                    glyph_words_repaired[slug] += body != document[field]
+                    for idx, paragraph in enumerate(body.splitlines()):
                         text = paragraph.strip()
                         key = (lang, canonical(text))
                         if not any(char.isalpha() for char in text):
@@ -119,7 +124,7 @@ def import_monolingual(conn, snapshot: Snapshot, seen: set[tuple[str, str]]) -> 
                         credits.append((doc_id, title, author, BLOB_URL + quote(path)))
         insert_units(conn, units, credits)
         counts[slug] = {"files": len(paths), "documents": len(credits),
-                        "units": len(units), **skipped}
+                        "units": len(units), "glyph_repaired_documents": glyph_words_repaired[slug], **skipped}
     return counts
 
 
@@ -247,6 +252,7 @@ def import_additional_pairs(conn, snapshot: Snapshot) -> dict:
                     before = len(units)
                     for part, level, text, targets in paired_units(row, component, field):
                         text = text.strip()
+                        text = repair_text(text)
                         if not any(char.isalpha() for char in text):
                             continue
                         unit_id = f"{doc_id}:{part}"
