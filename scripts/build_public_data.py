@@ -22,6 +22,7 @@ from public_word_bag import rebuild_word_frequencies
 
 from vro_mcp.db import PUBLIC_SOURCES, _norm_gloss
 from vro_mcp.public_data import APPLICATION_ID, verify_public_data
+from vro_mcp.umaleht_glyph_words import repair_text
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCES = PUBLIC_SOURCES
@@ -86,7 +87,8 @@ def import_publisher_parallel(output, directory):
         # Use distinct IDs since the unified snapshot has different segmentation.
         doc_id = f"paraleelkorpus:publisher:{name}"
         for index, (source_line, target_line) in enumerate(zip(source_lines, target_lines)):
-            text, translation = source_line.strip(), target_line.strip()
+            # Uma Leht legacy-font glyphs (palïo = pall'o) in the Võro side; see vro_mcp/umaleht_glyph_words.py
+            text, translation = repair_text(source_line.strip()), target_line.strip()
             if not text or text.startswith("#") or (f"paraleelkorpus:{name}", text) in existing:
                 continue
             next_id += 1
