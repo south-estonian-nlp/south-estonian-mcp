@@ -4,7 +4,17 @@
   "purpose": "Flag likely Standard Estonian morphological and lexical leakage in intended Mulgi text, while allowing authentic Mulgi features (-b/-p 3sg present, q-less forms, -me/-mä ma-infinitive, -n/-nd participles, -n inessive, -ge comitative, -ss translative/conditional, -te/-de abessive).",
   "normalization": {
     "lowercase": true,
-    "preserve_chars": ["õ", "ä", "ö", "ü", "š", "ž", "´", "'", "’"],
+    "preserve_chars": [
+      "õ",
+      "ä",
+      "ö",
+      "ü",
+      "š",
+      "ž",
+      "´",
+      "'",
+      "’"
+    ],
     "token_regex": "[^\\W\\d_][^\\W\\d_'´’-]*['´’-]*[^\\W\\d_]*"
   },
   "rules": [
@@ -63,7 +73,22 @@
       "regex": "(?iu)\\b[^\\W\\d_]['´’\\-\\wõäöüšž]{2,}(sin|sime|site)\\b",
       "message": "May be Standard Estonian simple past -sin/-sime/-site (Mulgi commonly uses -si/-sime/-site in some subvarieties, or -i/-ssi; check local Karksi/Halliste/Helme/Tarvastu/Paistu paradigm).",
       "hint": "Verify against genuine Mulgi past forms rather than copying Standard Estonian.",
-      "allowlist": ["masin"]
+      "allowlist": [
+        "masin",
+        "massin",
+        "bussin",
+        "klassin",
+        "karilatsin",
+        "kassin",
+        "tassin",
+        "krossin",
+        "lõssin",
+        "apelsin",
+        "bensiin",
+        "karksin",
+        "paksin",
+        "taksin"
+      ]
     },
     {
       "id": "EST_CONDITIONAL_PERSONAL",
@@ -71,7 +96,12 @@
       "scope": "token",
       "regex": "(?iu)\\b[^\\W\\d_]['´’\\-\\wõäöüšž]{2,}(ksin|ksime|ksite)\\b",
       "message": "Looks like Standard Estonian conditional -ksin/-ksime/-ksite. Mulgi conditional uses -ss/-ssi/-se (e.g. oless, tess).",
-      "hint": "Rewrite with Mulgi conditional -ss/-ssi."
+      "hint": "Rewrite with Mulgi conditional -ss/-ssi.",
+      "allowlist": [
+        "karksin",
+        "paksin",
+        "taksin"
+      ]
     },
     {
       "id": "EST_ILLATIVE_SSE",
@@ -80,7 +110,17 @@
       "regex": "(?iu)\\b[^\\W\\d_]['´’\\-\\wõäöüšž]{2,}sse\\b",
       "message": "Looks like Standard Estonian illative -sse. Mulgi uses short/geminate illative or -de/-te/-he (e.g. tupa, linna, metsä, kätte).",
       "hint": "Use a Mulgi illative form instead of Estonian -sse.",
-      "allowlist": ["kasse", "lusse"]
+      "allowlist": [
+        "kasse",
+        "lusse",
+        "ilvesse",
+        "kotusse",
+        "küüsse",
+        "küüsse'",
+        "küüsse’",
+        "püsse",
+        "küsse"
+      ]
     },
     {
       "id": "EST_PL_ILLATIVE_DESSE_TESSE",
@@ -104,7 +144,17 @@
       "scope": "token",
       "regex": "(?iu)\\b[^\\W\\d_]['´’\\-\\wõäöüšž]{2,}mas\\b",
       "message": "Looks like Standard Estonian -mas supine. Mulgi supine inessive is -men/-man/-män (or -meh).",
-      "hint": "Check whether this should be Mulgi -men/-man/-män."
+      "hint": "Check whether this should be Mulgi -men/-man/-män.",
+      "allowlist": [
+        "kolmas",
+        "toomas",
+        "kirmas",
+        "armas",
+        "thomas",
+        "hammas",
+        "lammas",
+        "tõmmas"
+      ]
     },
     {
       "id": "EST_MATA_FORM",
@@ -121,7 +171,13 @@
       "regex": "(?iu)\\b[^\\W\\d_]['´’\\-\\wõäöüšž]{2,}ks\\b",
       "message": "Looks like Standard Estonian translative -ks. Mulgi translative uses -ss or -s.",
       "hint": "Rewrite translative noun/adjective ending with Mulgi -ss or -s.",
-      "allowlist": ["maks", "seks", "kaks", "üks", "miks"]
+      "allowlist": [
+        "maks",
+        "seks",
+        "kaks",
+        "üks",
+        "miks"
+      ]
     },
     {
       "id": "EST_COMITATIVE_GA_LEXICAL_EST",
@@ -130,15 +186,36 @@
       "regex": "(?iu)\\b(see|need|väga|palju|nüüd|miks|kuidas|kes|mis)\\b",
       "message": "Check whether Standard Estonian pronoun/adverb leaked where Mulgi prefers sii, nii, väige, pallu, nüid, misperäst, kuis (note: kes/mis overlap in some contexts).",
       "hint": "Use Mulgi sii (= see), nii (= need), mia/mina, sia, nüid/nüüd, pallu where authentic.",
-      "allowlist": ["mis", "kes"]
+      "allowlist": [
+        "mis",
+        "kes"
+      ]
     }
   ],
   "do_not_flag_suffixes": [
-    {"suffix": "b/p", "reason": "Mulgi 3sg present legitimately uses -b/-p (or endingless in some types)."},
-    {"suffix": "me/mä", "reason": "Mulgi ma-infinitive ends in -me/-mä (e.g. Karksi eläme, tegeme), not only 1pl."},
-    {"suffix": "n", "reason": "Mulgi inessive is -n (kodon, mõtsan) and past participle can end in -n/-nd."},
-    {"suffix": "ge", "reason": "Mulgi comitative is -ge / -ga."},
-    {"suffix": "ss", "reason": "Mulgi translative and conditional both use -ss."},
-    {"suffix": "te/de", "reason": "Mulgi abessive is -te/-de."}
+    {
+      "suffix": "b/p",
+      "reason": "Mulgi 3sg present legitimately uses -b/-p (or endingless in some types)."
+    },
+    {
+      "suffix": "me/mä",
+      "reason": "Mulgi ma-infinitive ends in -me/-mä (e.g. Karksi eläme, tegeme), not only 1pl."
+    },
+    {
+      "suffix": "n",
+      "reason": "Mulgi inessive is -n (kodon, mõtsan) and past participle can end in -n/-nd."
+    },
+    {
+      "suffix": "ge",
+      "reason": "Mulgi comitative is -ge / -ga."
+    },
+    {
+      "suffix": "ss",
+      "reason": "Mulgi translative and conditional both use -ss."
+    },
+    {
+      "suffix": "te/de",
+      "reason": "Mulgi abessive is -te/-de."
+    }
   ]
 }

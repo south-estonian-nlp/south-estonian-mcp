@@ -4,7 +4,29 @@
   "purpose": "Flag likely modern Standard Estonian morphological leakage in intended Leivu text while respecting Leivu apocope, palatalization, and academic UPA/practical spellings.",
   "normalization": {
     "lowercase": true,
-    "preserve_chars": ["q", "õ", "ä", "ö", "ü", "š", "ž", "ś", "ń", "ľ", "ŕ", "ĺ", "ť", "d́", "ę", "ǫ", "ə", "ʌ", "´", "'", "’"],
+    "preserve_chars": [
+      "q",
+      "õ",
+      "ä",
+      "ö",
+      "ü",
+      "š",
+      "ž",
+      "ś",
+      "ń",
+      "ľ",
+      "ŕ",
+      "ĺ",
+      "ť",
+      "d́",
+      "ę",
+      "ǫ",
+      "ə",
+      "ʌ",
+      "´",
+      "'",
+      "’"
+    ],
     "token_regex": "[^\\W\\d_][^\\W\\d_'´’-]*['´’-]*[^\\W\\d_]*"
   },
   "rules": [
@@ -44,7 +66,7 @@
       "id": "EST_3SG_PRESENT_B",
       "severity": "warning",
       "scope": "token",
-      "regex": "(?iu)\\b[^\\W\\d_]['´’\\-\\wõäöüšžśńľŕĺťęǫəʌ]{2,}b\\b",
+      "regex": "(?iu)\\b[^\\W\\d_]['´’\\-\\wõäöüšžśńľŕĺťęǫəʌ]{2,}(?<!m)b\\b",
       "message": "May be Standard Estonian 3sg present -b. Leivu 3sg present typically ends vowel-stem or -s (or apocopated), rather than -b.",
       "hint": "Verify against attested Leivu verb forms."
     },
@@ -70,7 +92,12 @@
       "scope": "token",
       "regex": "(?iu)\\b[^\\W\\d_]['´’\\-\\wõäöüšžśńľŕĺťęǫəʌ]{2,}(ksin|ksime|ksite)\\b",
       "message": "Looks like Standard Estonian conditional -ksin/-ksime/-ksite. Leivu uses South Estonian -ssi/-si conditional forms.",
-      "hint": "Replace with Leivu conditional morphology."
+      "hint": "Replace with Leivu conditional morphology.",
+      "allowlist": [
+        "karksin",
+        "paksin",
+        "taksin"
+      ]
     },
     {
       "id": "EST_ILLATIVE_SSE",
@@ -78,7 +105,18 @@
       "scope": "token",
       "regex": "(?iu)\\b[^\\W\\d_]['´’\\-\\wõäöüšžśńľŕĺťęǫəʌ]{2,}sse\\b",
       "message": "Looks like Standard Estonian illative -sse. Leivu illative uses -he, -de/-te, or short/geminate stem illatives.",
-      "hint": "Replace Estonian -sse with attested Leivu illative morphology."
+      "hint": "Replace Estonian -sse with attested Leivu illative morphology.",
+      "allowlist": [
+        "kasse",
+        "lusse",
+        "ilvesse",
+        "kotusse",
+        "küüsse",
+        "küüsse'",
+        "küüsse’",
+        "püsse",
+        "küsse"
+      ]
     },
     {
       "id": "EST_PL_ILLATIVE_DESSE_TESSE",
@@ -102,7 +140,17 @@
       "scope": "token",
       "regex": "(?iu)\\b[^\\W\\d_]['´’\\-\\wõäöüšžśńľŕĺťęǫəʌ]{2,}mas\\b",
       "message": "Looks like Standard Estonian -mas supine. Leivu supine inessive uses -mAn / -mAh / -məh.",
-      "hint": "Check Leivu supine inessive forms."
+      "hint": "Check Leivu supine inessive forms.",
+      "allowlist": [
+        "kolmas",
+        "toomas",
+        "kirmas",
+        "armas",
+        "thomas",
+        "hammas",
+        "lammas",
+        "tõmmas"
+      ]
     },
     {
       "id": "EST_MATA_FORM",
@@ -119,13 +167,31 @@
       "regex": "(?iu)\\b[^\\W\\d_]['´’\\-\\wõäöüšžśńľŕĺťęǫəʌ]{2,}ks\\b",
       "message": "May be Standard Estonian translative -ks. Leivu uses archaic -s (or -st) translative.",
       "hint": "Use Leivu -s translative if this is an inflected noun/adjective.",
-      "allowlist": ["maks", "seks", "kaks", "üks", "miks"]
+      "allowlist": [
+        "maks",
+        "seks",
+        "kaks",
+        "üks",
+        "miks"
+      ]
     }
   ],
   "do_not_flag_suffixes": [
-    {"suffix": "n", "reason": "Leivu inessive uses -n."},
-    {"suffix": "st", "reason": "Leivu elative uses -st."},
-    {"suffix": "l", "reason": "Leivu adessive uses -l."},
-    {"suffix": "q/'", "reason": "Glottal stop may be realized or lost under Latvian contact/apocope; never force a uniform spelling on historical sources."}
+    {
+      "suffix": "n",
+      "reason": "Leivu inessive uses -n."
+    },
+    {
+      "suffix": "st",
+      "reason": "Leivu elative uses -st."
+    },
+    {
+      "suffix": "l",
+      "reason": "Leivu adessive uses -l."
+    },
+    {
+      "suffix": "q/'",
+      "reason": "Glottal stop may be realized or lost under Latvian contact/apocope; never force a uniform spelling on historical sources."
+    }
   ]
 }

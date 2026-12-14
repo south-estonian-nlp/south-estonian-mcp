@@ -4,7 +4,22 @@
   "purpose": "Flag likely Standard Estonian inflectional and lexical leakage in intended Võro text.",
   "normalization": {
     "lowercase": true,
-    "preserve_chars": ["q", "õ", "ä", "ö", "ü", "ś", "ń", "ľ", "ŕ", "ḿ", "ť", "´", "'", "’"],
+    "preserve_chars": [
+      "q",
+      "õ",
+      "ä",
+      "ö",
+      "ü",
+      "ś",
+      "ń",
+      "ľ",
+      "ŕ",
+      "ḿ",
+      "ť",
+      "´",
+      "'",
+      "’"
+    ],
     "token_regex": "[^\\W\\d_][^\\W\\d_'´’-]*['´’-]*[^\\W\\d_]*"
   },
   "rules": [
@@ -44,10 +59,15 @@
       "id": "EST_3SG_PRESENT_B",
       "severity": "warning",
       "scope": "token",
-      "regex": "(?iu)\\b[^\\W\\d_]['´’\\-\\wõäöüšžśńľŕḿť]{2,}b\\b",
+      "regex": "(?iu)\\b[^\\W\\d_]['´’\\-\\wõäöüšžśńľŕḿť]{2,}(?<!m)b\\b",
       "message": "Looks like Standard Estonian 3rd singular present -b. Võro 3sg present is endingless or -s-final (kirotas, eläs, tulõ, and), not -b.",
       "hint": "Check whether this should be an endingless or -s-conjugation Võro 3sg verb.",
-      "allowlist": ["klub", "pub", "veeb", "seeb"]
+      "allowlist": [
+        "klub",
+        "pub",
+        "veeb",
+        "seeb"
+      ]
     },
     {
       "id": "EST_3PL_PRESENT_VAD",
@@ -72,7 +92,22 @@
       "regex": "(?iu)\\b[^\\W\\d_]['´’\\-\\wõäöüšžśńľŕḿť]{2,}(sin|sime|site)\\b",
       "message": "Looks like Standard Estonian simple past personal ending -sin/-sime/-site.",
       "hint": "Use the Võro simple past paradigm (-i/-si + -miq/-tiq or palatalization/s-less 1sg).",
-      "allowlist": ["masin", "bussin"]
+      "allowlist": [
+        "masin",
+        "bussin",
+        "massin",
+        "klassin",
+        "karilatsin",
+        "kassin",
+        "tassin",
+        "krossin",
+        "lõssin",
+        "apelsin",
+        "bensiin",
+        "karksin",
+        "paksin",
+        "taksin"
+      ]
     },
     {
       "id": "EST_CONDITIONAL_PERSONAL",
@@ -80,7 +115,12 @@
       "scope": "token",
       "regex": "(?iu)\\b[^\\W\\d_]['´’\\-\\wõäöüšžśńľŕḿť]{2,}(ksin|ksime|ksite)\\b",
       "message": "Looks like Standard Estonian conditional personal ending -ksin/-ksime/-ksite. Võro conditional uses -si/-ssi/-ssiq or -nu/-nü.",
-      "hint": "Rewrite with Võro conditional morphology (-si/-ssi)."
+      "hint": "Rewrite with Võro conditional morphology (-si/-ssi).",
+      "allowlist": [
+        "karksin",
+        "paksin",
+        "taksin"
+      ]
     },
     {
       "id": "EST_ILLATIVE_SSE",
@@ -89,7 +129,17 @@
       "regex": "(?iu)\\b[^\\W\\d_]['´’\\-\\wõäöüšžśńľŕḿť]{2,}sse\\b",
       "message": "Looks like Standard Estonian illative -sse. Võro illative uses -he, -de/-te, or short/geminate illative forms (e.g. tarrõ, liina, mõtsa).",
       "hint": "Check the Võro illative form (-he/-de/-te or short illative).",
-      "allowlist": ["kasse", "lusse"]
+      "allowlist": [
+        "kasse",
+        "lusse",
+        "ilvesse",
+        "kotusse",
+        "küüsse",
+        "küüsse'",
+        "küüsse’",
+        "püsse",
+        "küsse"
+      ]
     },
     {
       "id": "EST_PL_ILLATIVE_DESSE_TESSE",
@@ -114,7 +164,29 @@
       "regex": "(?iu)\\b[^\\W\\d_]['´’\\-\\wõäöüšžśńľŕḿť]{2,}(da|ta)\\b",
       "message": "Looks like an Estonian da-/ta-infinitive without glottal stop q. Võro infinitives keep -daq/-taq/-aq/-q in standard orthography.",
       "hint": "If this is an infinitive, check the Võro infinitive form (-daq/-taq/-aq).",
-      "allowlist": ["rada", "pada", "sada", "sõda", "aasta", "kohta", "vastata"]
+      "allowlist": [
+        "rada",
+        "pada",
+        "sada",
+        "sõda",
+        "aasta",
+        "kohta",
+        "vastata",
+        "vasta",
+        "kõrda",
+        "uusvada",
+        "koda",
+        "toda",
+        "seda",
+        "mida",
+        "keda",
+        "teda",
+        "süda",
+        "mööda",
+        "mõõda",
+        "põrmanda",
+        "põranda"
+      ]
     },
     {
       "id": "EST_MAS_FORM",
@@ -122,7 +194,17 @@
       "scope": "token",
       "regex": "(?iu)\\b[^\\W\\d_]['´’\\-\\wõäöüšžśńľŕḿť]{2,}mas\\b",
       "message": "Looks like Estonian -mas supine inessive. Võro supine inessive is -mAn (practical -man/-män or -mah/-mäh).",
-      "hint": "Check whether this should be Võro -man/-män (or -mah)."
+      "hint": "Check whether this should be Võro -man/-män (or -mah).",
+      "allowlist": [
+        "kolmas",
+        "toomas",
+        "kirmas",
+        "armas",
+        "thomas",
+        "hammas",
+        "lammas",
+        "tõmmas"
+      ]
     },
     {
       "id": "EST_MAKS_FORM",
@@ -131,7 +213,9 @@
       "regex": "(?iu)\\b[^\\W\\d_]['´’\\-\\wõäöüšžśńľŕḿť]{2,}maks\\b",
       "message": "Looks like Estonian -maks translative supine. Võro uses -mAs/-mäs or a purpose clause (et + conditional/infinitive).",
       "hint": "Rewrite with Võro supine/purpose syntax.",
-      "allowlist": ["maks"]
+      "allowlist": [
+        "maks"
+      ]
     },
     {
       "id": "EST_MATA_FORM",
@@ -148,7 +232,10 @@
       "regex": "(?iu)\\b[^\\W\\d_]['´’\\-\\wõäöüšžśńľŕḿť]{2,}(des|tes)\\b",
       "message": "Looks like Estonian -des/-tes gerund. Võro gerundive uses -dEn/-tEn/-n (e.g. kõnõldõn, visatõn).",
       "hint": "Check whether this should be a Võro -dõn/-ten/-n gerundive.",
-      "allowlist": ["kades", "kohtudes"]
+      "allowlist": [
+        "kades",
+        "kohtudes"
+      ]
     },
     {
       "id": "EST_NOM_PL_D",
@@ -157,7 +244,24 @@
       "regex": "(?iu)\\b[^\\W\\d_]['´’\\-\\wõäöüšžśńľŕḿť]{2,}[aeiouõäöü]d\\b",
       "message": "May be Estonian nominative plural -d. Võro nominative plural is normally -q (or vowel-harmonized forms without -d).",
       "hint": "Only flag if plural nominative; partitive singular forms like tuud/muud/tüüd/hääd naturally end in -d.",
-      "allowlist": ["tuud", "muud", "puud", "suud", "luud", "üüd", "tiid", "viid", "hääd", "tüüd", "miid", "siid", "kuud", "juud", "süüd", "nõid"]
+      "allowlist": [
+        "tuud",
+        "muud",
+        "puud",
+        "suud",
+        "luud",
+        "üüd",
+        "tiid",
+        "viid",
+        "hääd",
+        "tüüd",
+        "miid",
+        "siid",
+        "kuud",
+        "juud",
+        "süüd",
+        "nõid"
+      ]
     },
     {
       "id": "EST_TRANSLATIVE_KS",
@@ -166,7 +270,13 @@
       "regex": "(?iu)\\b[^\\W\\d_]['´’\\-\\wõäöüšžśńľŕḿť]{2,}ks\\b",
       "message": "May be Estonian translative -ks. Võro translative is normally -s (e.g. suurusõs, pääväs).",
       "hint": "Check whether this is a noun/adjective needing Võro -s translative.",
-      "allowlist": ["maks", "seks", "kaks", "üks", "miks"]
+      "allowlist": [
+        "maks",
+        "seks",
+        "kaks",
+        "üks",
+        "miks"
+      ]
     },
     {
       "id": "EST_ESSIVE_NA",
@@ -175,7 +285,34 @@
       "regex": "(?iu)\\b[^\\W\\d_]['´’\\-\\wõäöüšžśńľŕḿť]{2,}na\\b",
       "message": "May be Estonian essive -na. Traditional Võro expresses essive relations via -st/-s or postpositions rather than productive -nA.",
       "hint": "Soft reminder; verify it is not a lexical word ending in -na.",
-      "allowlist": ["sõna", "kana", "vana", "nina", "lina", "tina", "kuna", "täna", "ikuna"]
+      "allowlist": [
+        "sõna",
+        "kana",
+        "vana",
+        "nina",
+        "lina",
+        "tina",
+        "kuna",
+        "täna",
+        "ikuna",
+        "liina",
+        "sanna",
+        "vahtsõliina",
+        "linna",
+        "sinna",
+        "minna",
+        "panna",
+        "anna",
+        "ranna",
+        "kanna",
+        "muna",
+        "lõuna",
+        "haina",
+        "heina",
+        "seina",
+        "toona",
+        "sauna"
+      ]
     },
     {
       "id": "EST_LEXICAL_FUNCTION_WORDS",
@@ -187,13 +324,37 @@
     }
   ],
   "do_not_flag_suffixes": [
-    {"suffix": "ga", "reason": "Estonian comitative -ga overlaps with practical Võro comitative -ga / -gaq."},
-    {"suffix": "ni", "reason": "Estonian terminative -ni overlaps with Võro terminative -ni / -niq."},
-    {"suffix": "st", "reason": "Võro elative is -st."},
-    {"suffix": "l", "reason": "Võro adessive is -l."},
-    {"suffix": "lt", "reason": "Võro ablative is -lt."},
-    {"suffix": "ma", "reason": "Both languages use -ma/-mä supine illative."},
-    {"suffix": "mast", "reason": "Võro supine elative is -mAst."},
-    {"suffix": "tav/dav", "reason": "Võro present passive participle is -tAv/-dAv."}
+    {
+      "suffix": "ga",
+      "reason": "Estonian comitative -ga overlaps with practical Võro comitative -ga / -gaq."
+    },
+    {
+      "suffix": "ni",
+      "reason": "Estonian terminative -ni overlaps with Võro terminative -ni / -niq."
+    },
+    {
+      "suffix": "st",
+      "reason": "Võro elative is -st."
+    },
+    {
+      "suffix": "l",
+      "reason": "Võro adessive is -l."
+    },
+    {
+      "suffix": "lt",
+      "reason": "Võro ablative is -lt."
+    },
+    {
+      "suffix": "ma",
+      "reason": "Both languages use -ma/-mä supine illative."
+    },
+    {
+      "suffix": "mast",
+      "reason": "Võro supine elative is -mAst."
+    },
+    {
+      "suffix": "tav/dav",
+      "reason": "Võro present passive participle is -tAv/-dAv."
+    }
   ]
 }

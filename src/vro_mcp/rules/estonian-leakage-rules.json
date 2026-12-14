@@ -3,7 +3,21 @@
   "purpose": "Flag likely Standard Estonian inflectional leakage in intended Võro text.",
   "normalization": {
     "lowercase": true,
-    "preserve_chars": ["q", "õ", "ä", "ö", "ü", "ś", "ń", "ľ", "ŕ", "ḿ", "ť", "´", "'"],
+    "preserve_chars": [
+      "q",
+      "õ",
+      "ä",
+      "ö",
+      "ü",
+      "ś",
+      "ń",
+      "ľ",
+      "ŕ",
+      "ḿ",
+      "ť",
+      "´",
+      "'"
+    ],
     "token_regex": "[^\\W\\d_][^\\W\\d_'´-]*['´-]*[^\\W\\d_]*"
   },
   "rules": [
@@ -35,7 +49,7 @@
       "id": "EST_3SG_PRESENT_B",
       "severity": "warning",
       "scope": "token",
-      "regex": "(?iu)\\b[^\\W\\d_]['´\\-\\wõäöüšžśńľŕḿť]{2,}b\\b",
+      "regex": "(?iu)\\b[^\\W\\d_]['´\\-\\wõäöüšžśńľŕḿť]{2,}(?<!m)b\\b",
       "message": "Looks like Standard Estonian 3rd singular present -b. Võro 3sg present is normally endingless or -s-final, not -b.",
       "hint": "Check whether this should be a Võro 3sg form such as and, tulõ, kirotas, or eläs."
     },
@@ -61,7 +75,23 @@
       "scope": "token",
       "regex": "(?iu)\\b[^\\W\\d_]['´\\-\\wõäöüšžśńľŕḿť]{2,}(sin|sime|site)\\b",
       "message": "Looks like Standard Estonian simple past personal ending -sin/-sime/-site.",
-      "hint": "Use the Võro simple past paradigm instead."
+      "hint": "Use the Võro simple past paradigm instead.",
+      "allowlist": [
+        "masin",
+        "massin",
+        "bussin",
+        "klassin",
+        "karilatsin",
+        "kassin",
+        "tassin",
+        "krossin",
+        "lõssin",
+        "apelsin",
+        "bensiin",
+        "karksin",
+        "paksin",
+        "taksin"
+      ]
     },
     {
       "id": "EST_CONDITIONAL_PERSONAL",
@@ -69,7 +99,12 @@
       "scope": "token",
       "regex": "(?iu)\\b[^\\W\\d_]['´\\-\\wõäöüšžśńľŕḿť]{2,}(ksin|ksime|ksite)\\b",
       "message": "Looks like Standard Estonian conditional person ending -ksin/-ksime/-ksite. Võro conditional is normally -si/-ssi or nU-type.",
-      "hint": "Rewrite with Võro conditional morphology."
+      "hint": "Rewrite with Võro conditional morphology.",
+      "allowlist": [
+        "karksin",
+        "paksin",
+        "taksin"
+      ]
     },
     {
       "id": "EST_ILLATIVE_SSE",
@@ -77,7 +112,18 @@
       "scope": "token",
       "regex": "(?iu)\\b[^\\W\\d_]['´\\-\\wõäöüšžśńľŕḿť]{2,}sse\\b",
       "message": "Looks like Standard Estonian illative -sse. Võro standard illative uses -he, -tE, -dE, -Ø and other type-dependent forms.",
-      "hint": "Check the Võro illative form."
+      "hint": "Check the Võro illative form.",
+      "allowlist": [
+        "kasse",
+        "lusse",
+        "ilvesse",
+        "kotusse",
+        "küüsse",
+        "küüsse'",
+        "küüsse’",
+        "püsse",
+        "küsse"
+      ]
     },
     {
       "id": "EST_PL_ILLATIVE_DESSE_TESSE",
@@ -101,7 +147,29 @@
       "scope": "token",
       "regex": "(?iu)\\b[^\\W\\d_]['´\\-\\wõäöüšžśńľŕḿť]{2,}(da|ta)\\b",
       "message": "Looks like an Estonian da-/ta-infinitive without final q. Võro infinitives normally keep q in practical spelling: -daq/-taq/-aq/-q.",
-      "hint": "If this is an infinitive, add/restore the Võro infinitive form."
+      "hint": "If this is an infinitive, add/restore the Võro infinitive form.",
+      "allowlist": [
+        "rada",
+        "pada",
+        "sada",
+        "sõda",
+        "aasta",
+        "kohta",
+        "vasta",
+        "kõrda",
+        "uusvada",
+        "koda",
+        "toda",
+        "seda",
+        "mida",
+        "keda",
+        "teda",
+        "süda",
+        "mööda",
+        "mõõda",
+        "põrmanda",
+        "põranda"
+      ]
     },
     {
       "id": "EST_MAS_FORM",
@@ -109,7 +177,17 @@
       "scope": "token",
       "regex": "(?iu)\\b[^\\W\\d_]['´\\-\\wõäöüšžśńľŕḿť]{2,}mas\\b",
       "message": "Looks like Estonian mas-form. Võro supine inessive is -mAn, e.g. -man/-män.",
-      "hint": "Check whether this should be Võro -man/-män."
+      "hint": "Check whether this should be Võro -man/-män.",
+      "allowlist": [
+        "kolmas",
+        "toomas",
+        "kirmas",
+        "armas",
+        "thomas",
+        "hammas",
+        "lammas",
+        "tõmmas"
+      ]
     },
     {
       "id": "EST_MAKS_FORM",
@@ -118,7 +196,9 @@
       "regex": "(?iu)\\b[^\\W\\d_]['´\\-\\wõäöüšžśńľŕḿť]{2,}maks\\b",
       "message": "Looks like Estonian maks-form. Võro does not use Estonian -maks as the ordinary corresponding form.",
       "hint": "Check whether the construction should be rewritten in Võro.",
-      "allowlist": ["maks"]
+      "allowlist": [
+        "maks"
+      ]
     },
     {
       "id": "EST_MATA_FORM",
@@ -158,7 +238,35 @@
       "scope": "token",
       "regex": "(?iu)\\b[^\\W\\d_]['´\\-\\wõäöüšžśńľŕḿť]{2,}na\\b",
       "message": "May be Estonian essive -na. Traditional Võro does not productively use Estonian-style -nA essive.",
-      "hint": "Use only as a soft reminder; many ordinary words can end in -na."
+      "hint": "Use only as a soft reminder; many ordinary words can end in -na.",
+      "allowlist": [
+        "sõna",
+        "kana",
+        "vana",
+        "nina",
+        "lina",
+        "tina",
+        "kuna",
+        "täna",
+        "ikuna",
+        "liina",
+        "sanna",
+        "vahtsõliina",
+        "linna",
+        "sinna",
+        "minna",
+        "panna",
+        "anna",
+        "ranna",
+        "kanna",
+        "muna",
+        "lõuna",
+        "haina",
+        "heina",
+        "seina",
+        "toona",
+        "sauna"
+      ]
     }
   ],
   "do_not_flag_suffixes": [

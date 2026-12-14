@@ -202,6 +202,24 @@ def import_glossary(conn, snapshot: Snapshot) -> dict:
     return {"entries": len(entries), "definitions": len(definitions), **skipped}
 
 
+# The EKI Seto dictionary (sto1.xml) writes word boundaries inside example sentences as "." and
+# hyphens as "_" ("Tä.tundsõ" = "Ta tundis", "tunnõ_s" = "tunnõ-s"); some examples also start with
+# a stray "." where the headword was cut. Without this, 65% of its sentences reach annotation and
+# UD as glued pseudo-words.
+_EKI_LETTER = r"[^\W\d_]"
+_EKI_DOT_JOIN = re.compile(rf"(?<={_EKI_LETTER})\.(?={_EKI_LETTER})")
+_EKI_UNDERSCORE = re.compile(rf"(?<={_EKI_LETTER})_(?={_EKI_LETTER})")
+
+
+def clean_eki_seto_notation(text: str) -> str:
+    text = _EKI_DOT_JOIN.sub(" ", text)
+    text = _EKI_UNDERSCORE.sub("-", text)
+    return text.lstrip(". ").strip()
+
+
+SOURCE_CLEANERS = {"smugri4_seto_dictionary": clean_eki_seto_notation}
+
+
 # Zero-based records whose Estonian sides failed the corpus direction audit.
 SETO_BAD_TARGETS = {33330, 36550, 38061, 40146}
 
@@ -252,6 +270,8 @@ def import_additional_pairs(conn, snapshot: Snapshot) -> dict:
                     before = len(units)
                     for part, level, text, targets in paired_units(row, component, field):
                         text = text.strip()
+                        if slug in SOURCE_CLEANERS:
+                            text = SOURCE_CLEANERS[slug](text)
                         text = repair_text(text)
                         if not any(char.isalpha() for char in text):
                             continue
