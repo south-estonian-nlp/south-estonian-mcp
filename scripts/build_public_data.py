@@ -168,7 +168,19 @@ def import_mulk_muigas(output, path):
 
 def document_credits(output, wiki_paths, metadata_paths):
     docs = dict(output.execute("SELECT DISTINCT doc_id,source_slug FROM corpus_units").fetchall())
-    credits = {key: credit for key, credit in wiki_documents(wiki_paths) if key in docs}
+    wiki_list = list(wiki_documents(wiki_paths))
+    credits = {key: credit for key, credit in wiki_list if key in docs}
+    missing_wiki = [key for key, slug in docs.items() if slug == "fiu_vrowiki" and key not in credits]
+    if missing_wiki:
+        by_title = {credit[0]: credit for _, credit in wiki_list if credit[0]}
+        for key in missing_wiki:
+            row = output.execute(
+                "SELECT text FROM corpus_units WHERE doc_id=? ORDER BY unit_idx LIMIT 1", (key,)
+            ).fetchone()
+            if row and row[0]:
+                lead = row[0].strip().split()[0]
+                if lead in by_title:
+                    credits[key] = by_title[lead]
     for path in metadata_paths:
         with path.open(encoding="utf-8") as stream:
             for line in stream:

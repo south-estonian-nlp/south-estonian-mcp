@@ -4,7 +4,17 @@
   "purpose": "Flag likely Standard Estonian morphological leakage in intended Tartu dialect text while preserving Tartu features (no written q glottal stop, endingless/-s 3sg, -va/-se 3pl, -de/-he illative, -ss/-st/-s translative, epenthetic üits/kaits).",
   "normalization": {
     "lowercase": true,
-    "preserve_chars": ["õ", "ä", "ö", "ü", "š", "ž", "´", "'", "’"],
+    "preserve_chars": [
+      "õ",
+      "ä",
+      "ö",
+      "ü",
+      "š",
+      "ž",
+      "´",
+      "'",
+      "’"
+    ],
     "token_regex": "[^\\W\\d_][^\\W\\d_'´’-]*['´’-]*[^\\W\\d_]*"
   },
   "rules": [
@@ -44,10 +54,15 @@
       "id": "EST_3SG_PRESENT_B",
       "severity": "warning",
       "scope": "token",
-      "regex": "(?iu)\\b[^\\W\\d_]['´’\\-\\wõäöüšž]{2,}b\\b",
+      "regex": "(?iu)\\b[^\\W\\d_]['´’\\-\\wõäöüšž]{2,}(?<!m)b\\b",
       "message": "May be Standard Estonian 3sg present -b. Traditional Tartu 3sg present is endingless or -s (eläs, kõneles, tulõ).",
       "hint": "Check whether Tartu expects an endingless or -s verb form.",
-      "allowlist": ["klub", "pub", "veeb", "seeb"]
+      "allowlist": [
+        "klub",
+        "pub",
+        "veeb",
+        "seeb"
+      ]
     },
     {
       "id": "EST_3PL_PRESENT_VAD",
@@ -71,7 +86,12 @@
       "scope": "token",
       "regex": "(?iu)\\b[^\\W\\d_]['´’\\-\\wõäöüšž]{2,}(ksin|ksime|ksite)\\b",
       "message": "Looks like Standard Estonian conditional -ksin/-ksime/-ksite. Tartu conditional uses -ss/-ssi.",
-      "hint": "Use Tartu conditional morphology (-ss/-ssi)."
+      "hint": "Use Tartu conditional morphology (-ss/-ssi).",
+      "allowlist": [
+        "karksin",
+        "paksin",
+        "taksin"
+      ]
     },
     {
       "id": "EST_ILLATIVE_SSE",
@@ -80,7 +100,17 @@
       "regex": "(?iu)\\b[^\\W\\d_]['´’\\-\\wõäöüšž]{2,}sse\\b",
       "message": "Looks like Standard Estonian illative -sse. Tartu uses -de/-he or short/geminate illative.",
       "hint": "Replace Estonian -sse with Tartu illative (-de/-he or short form).",
-      "allowlist": ["kasse", "lusse"]
+      "allowlist": [
+        "kasse",
+        "lusse",
+        "ilvesse",
+        "kotusse",
+        "küüsse",
+        "küüsse'",
+        "küüsse’",
+        "püsse",
+        "küsse"
+      ]
     },
     {
       "id": "EST_PL_ILLATIVE_DESSE_TESSE",
@@ -104,7 +134,17 @@
       "scope": "token",
       "regex": "(?iu)\\b[^\\W\\d_]['´’\\-\\wõäöüšž]{2,}mas\\b",
       "message": "Looks like Estonian -mas supine. Tartu supine inessive is -man/-män.",
-      "hint": "Rewrite with Tartu -man/-män."
+      "hint": "Rewrite with Tartu -man/-män.",
+      "allowlist": [
+        "kolmas",
+        "toomas",
+        "kirmas",
+        "armas",
+        "thomas",
+        "hammas",
+        "lammas",
+        "tõmmas"
+      ]
     },
     {
       "id": "EST_MATA_FORM",
@@ -121,7 +161,13 @@
       "regex": "(?iu)\\b[^\\W\\d_]['´’\\-\\wõäöüšž]{2,}ks\\b",
       "message": "May be Estonian translative -ks. Tartu translative uses -st, -ss, or -s.",
       "hint": "Use Tartu translative -st/-ss/-s.",
-      "allowlist": ["maks", "seks", "kaks", "üks", "miks"]
+      "allowlist": [
+        "maks",
+        "seks",
+        "kaks",
+        "üks",
+        "miks"
+      ]
     },
     {
       "id": "EST_LEXICAL_FUNCTION_WORDS",
@@ -133,9 +179,21 @@
     }
   ],
   "do_not_flag_suffixes": [
-    {"suffix": "da/ta", "reason": "Tartu does not mark glottal stop q in orthography, so infinitives/plurals naturally lack -q."},
-    {"suffix": "n", "reason": "Tartu inessive is -n."},
-    {"suffix": "de", "reason": "Tartu illative can end in -de."},
-    {"suffix": "st/ss", "reason": "Tartu translative can end in -st or -ss."}
+    {
+      "suffix": "da/ta",
+      "reason": "Tartu does not mark glottal stop q in orthography, so infinitives/plurals naturally lack -q."
+    },
+    {
+      "suffix": "n",
+      "reason": "Tartu inessive is -n."
+    },
+    {
+      "suffix": "de",
+      "reason": "Tartu illative can end in -de."
+    },
+    {
+      "suffix": "st/ss",
+      "reason": "Tartu translative can end in -st or -ss."
+    }
   ]
 }

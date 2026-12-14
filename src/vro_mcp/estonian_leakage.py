@@ -185,6 +185,7 @@ class EstonianLeakageLinter:
     @staticmethod
     def _match_payload(rule: LeakageRule) -> dict[str, Any]:
         return {
+            "rule_id": rule.id,
             "severity": rule.severity,
             "message": rule.message,
             "hint": rule.hint,

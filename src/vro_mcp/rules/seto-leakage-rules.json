@@ -4,7 +4,22 @@
   "purpose": "Flag likely Standard Estonian inflectional and lexical leakage in intended Seto text while preserving Seto morphology (-h inessive, -st translative, postposed negation, apostrophe glottal marks).",
   "normalization": {
     "lowercase": true,
-    "preserve_chars": ["q", "õ", "ä", "ö", "ü", "ś", "ń", "ľ", "ŕ", "ḿ", "ť", "´", "'", "’"],
+    "preserve_chars": [
+      "q",
+      "õ",
+      "ä",
+      "ö",
+      "ü",
+      "ś",
+      "ń",
+      "ľ",
+      "ŕ",
+      "ḿ",
+      "ť",
+      "´",
+      "'",
+      "’"
+    ],
     "token_regex": "[^\\W\\d_][^\\W\\d_'´’-]*['´’-]*[^\\W\\d_]*"
   },
   "rules": [
@@ -44,10 +59,15 @@
       "id": "EST_3SG_PRESENT_B",
       "severity": "warning",
       "scope": "token",
-      "regex": "(?iu)\\b[^\\W\\d_]['´’\\-\\wõäöüšžśńľŕḿť]{2,}b\\b",
+      "regex": "(?iu)\\b[^\\W\\d_]['´’\\-\\wõäöüšžśńľŕḿť]{2,}(?<!m)b\\b",
       "message": "Looks like Standard Estonian 3sg present -b. Seto 3sg present is endingless (küdsä) or -(s)s (eläs, küdsäs, ilotõlõs).",
       "hint": "Check whether this should be endingless or -(s)s in Seto.",
-      "allowlist": ["klub", "pub", "veeb", "seeb"]
+      "allowlist": [
+        "klub",
+        "pub",
+        "veeb",
+        "seeb"
+      ]
     },
     {
       "id": "EST_3PL_PRESENT_VAD",
@@ -72,7 +92,22 @@
       "regex": "(?iu)\\b[^\\W\\d_]['´’\\-\\wõäöüšžśńľŕḿť]{2,}(sin|sime|site)\\b",
       "message": "Looks like Standard Estonian simple past personal ending -sin/-sime/-site.",
       "hint": "Use Seto simple past forms (-i, -(ij)e/-(ij)õ, -si, -(d)sõ).",
-      "allowlist": ["masin"]
+      "allowlist": [
+        "masin",
+        "massin",
+        "bussin",
+        "klassin",
+        "karilatsin",
+        "kassin",
+        "tassin",
+        "krossin",
+        "lõssin",
+        "apelsin",
+        "bensiin",
+        "karksin",
+        "paksin",
+        "taksin"
+      ]
     },
     {
       "id": "EST_CONDITIONAL_PERSONAL",
@@ -80,7 +115,12 @@
       "scope": "token",
       "regex": "(?iu)\\b[^\\W\\d_]['´’\\-\\wõäöüšžśńľŕḿť]{2,}(ksin|ksime|ksite)\\b",
       "message": "Looks like Standard Estonian conditional -ksin/-ksime/-ksite. Seto conditional uses -si/-ssi/-sõ.",
-      "hint": "Rewrite using Seto conditional morphology."
+      "hint": "Rewrite using Seto conditional morphology.",
+      "allowlist": [
+        "karksin",
+        "paksin",
+        "taksin"
+      ]
     },
     {
       "id": "EST_ILLATIVE_SSE",
@@ -89,7 +129,17 @@
       "regex": "(?iu)\\b[^\\W\\d_]['´’\\-\\wõäöüšžśńľŕḿť]{2,}sse\\b",
       "message": "Looks like Standard Estonian illative -sse. Seto uses -he, -de/-te, or short/geminate illative.",
       "hint": "Replace Estonian -sse with the appropriate Seto illative.",
-      "allowlist": ["kasse", "lusse"]
+      "allowlist": [
+        "kasse",
+        "lusse",
+        "ilvesse",
+        "kotusse",
+        "küüsse",
+        "küüsse'",
+        "küüsse’",
+        "püsse",
+        "küsse"
+      ]
     },
     {
       "id": "EST_PL_ILLATIVE_DESSE_TESSE",
@@ -114,7 +164,28 @@
       "regex": "(?iu)\\b[^\\W\\d_]['´’\\-\\wõäöüšžśńľŕḿť]{2,}(da|ta)\\b",
       "message": "Looks like an Estonian da-/ta-infinitive without glottal stop (' or q). Seto infinitives mark glottal stop (tetä', tulla') or use -a/-ä with palatalization.",
       "hint": "Check if this verb requires Seto glottal-stop marking (' or q).",
-      "allowlist": ["rada", "pada", "sada", "sõda", "aasta", "kohta"]
+      "allowlist": [
+        "rada",
+        "pada",
+        "sada",
+        "sõda",
+        "aasta",
+        "kohta",
+        "vasta",
+        "kõrda",
+        "uusvada",
+        "koda",
+        "toda",
+        "seda",
+        "mida",
+        "keda",
+        "teda",
+        "süda",
+        "mööda",
+        "mõõda",
+        "põrmanda",
+        "põranda"
+      ]
     },
     {
       "id": "EST_MAS_FORM",
@@ -122,7 +193,17 @@
       "scope": "token",
       "regex": "(?iu)\\b[^\\W\\d_]['´’\\-\\wõäöüšžśńľŕḿť]{2,}mas\\b",
       "message": "Looks like Estonian -mas supine. Seto supine inessive characteristically uses -mAh (e.g. tulõmah, elämäh).",
-      "hint": "Check whether this should be Seto -mah/-mäh (or -man/-män)."
+      "hint": "Check whether this should be Seto -mah/-mäh (or -man/-män).",
+      "allowlist": [
+        "kolmas",
+        "toomas",
+        "kirmas",
+        "armas",
+        "thomas",
+        "hammas",
+        "lammas",
+        "tõmmas"
+      ]
     },
     {
       "id": "EST_MATA_FORM",
@@ -139,7 +220,21 @@
       "regex": "(?iu)\\b[^\\W\\d_]['´’\\-\\wõäöüšžśńľŕḿť]{2,}[aeiouõäöü]d\\b",
       "message": "May be Estonian nominative plural -d. Seto nominative plural takes a glottal stop (-' / -q), though stem partitives like tuud/muud/tüüd end in -d.",
       "hint": "Check if nominative plural needs Seto glottal stop.",
-      "allowlist": ["tuud", "muud", "puud", "suud", "luud", "üüd", "tiid", "viid", "hääd", "tüüd", "miid", "siid", "kuud"]
+      "allowlist": [
+        "tuud",
+        "muud",
+        "puud",
+        "suud",
+        "luud",
+        "üüd",
+        "tiid",
+        "viid",
+        "hääd",
+        "tüüd",
+        "miid",
+        "siid",
+        "kuud"
+      ]
     },
     {
       "id": "EST_TRANSLATIVE_KS",
@@ -148,7 +243,13 @@
       "regex": "(?iu)\\b[^\\W\\d_]['´’\\-\\wõäöüšžśńľŕḿť]{2,}ks\\b",
       "message": "May be Estonian translative -ks. Seto translative uses -st (or -s), not -ks.",
       "hint": "Check whether this requires Seto -st / -s translative.",
-      "allowlist": ["maks", "seks", "kaks", "üks", "miks"]
+      "allowlist": [
+        "maks",
+        "seks",
+        "kaks",
+        "üks",
+        "miks"
+      ]
     },
     {
       "id": "EST_LEXICAL_FUNCTION_WORDS",
@@ -160,10 +261,25 @@
     }
   ],
   "do_not_flag_suffixes": [
-    {"suffix": "h", "reason": "Seto inessive characteristically ends in -h (tulõmah, külläh)."},
-    {"suffix": "st", "reason": "Seto both elative and translative can end in -st."},
-    {"suffix": "ga", "reason": "Seto comitative uses -ga / -ga'."},
-    {"suffix": "ni", "reason": "Seto terminative uses -ni / -ni'."},
-    {"suffix": "mast", "reason": "Seto supine elative is -mast/-mäst (tulõmast)."}
+    {
+      "suffix": "h",
+      "reason": "Seto inessive characteristically ends in -h (tulõmah, külläh)."
+    },
+    {
+      "suffix": "st",
+      "reason": "Seto both elative and translative can end in -st."
+    },
+    {
+      "suffix": "ga",
+      "reason": "Seto comitative uses -ga / -ga'."
+    },
+    {
+      "suffix": "ni",
+      "reason": "Seto terminative uses -ni / -ni'."
+    },
+    {
+      "suffix": "mast",
+      "reason": "Seto supine elative is -mast/-mäst (tulõmast)."
+    }
   ]
 }

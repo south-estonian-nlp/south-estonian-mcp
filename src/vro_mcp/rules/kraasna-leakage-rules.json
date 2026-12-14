@@ -4,7 +4,31 @@
   "purpose": "Flag likely modern Standard Estonian morphological leakage in intended Kraasna text while preserving Kraasna -h/-n inessive, archaic -s translative, es past negation, om, and academic UPA/historical transcriptions.",
   "normalization": {
     "lowercase": true,
-    "preserve_chars": ["q", "õ", "ä", "ö", "ü", "š", "ž", "ś", "ń", "ľ", "ŕ", "ĺ", "ť", "d́", "ę", "ǫ", "ə", "ʌ", "χ", "γ", "´", "'", "’"],
+    "preserve_chars": [
+      "q",
+      "õ",
+      "ä",
+      "ö",
+      "ü",
+      "š",
+      "ž",
+      "ś",
+      "ń",
+      "ľ",
+      "ŕ",
+      "ĺ",
+      "ť",
+      "d́",
+      "ę",
+      "ǫ",
+      "ə",
+      "ʌ",
+      "χ",
+      "γ",
+      "´",
+      "'",
+      "’"
+    ],
     "token_regex": "[^\\W\\d_][^\\W\\d_'´’-]*['´’-]*[^\\W\\d_]*"
   },
   "rules": [
@@ -44,7 +68,7 @@
       "id": "EST_3SG_PRESENT_B",
       "severity": "warning",
       "scope": "token",
-      "regex": "(?iu)\\b[^\\W\\d_]['´’\\-\\wõäöüšžśńľŕĺťęǫəʌχγ]{2,}b\\b",
+      "regex": "(?iu)\\b[^\\W\\d_]['´’\\-\\wõäöüšžśńľŕĺťęǫəʌχγ]{2,}(?<!m)b\\b",
       "message": "May be Standard Estonian 3sg present -b. Kraasna 3sg present is endingless or -s (om, and, eläs).",
       "hint": "Check attested Kraasna verb forms."
     },
@@ -70,7 +94,12 @@
       "scope": "token",
       "regex": "(?iu)\\b[^\\W\\d_]['´’\\-\\wõäöüšžśńľŕĺťęǫəʌχγ]{2,}(ksin|ksime|ksite)\\b",
       "message": "Looks like Standard Estonian conditional -ksin/-ksime/-ksite. Kraasna uses -si/-ssi.",
-      "hint": "Rewrite with Kraasna conditional morphology."
+      "hint": "Rewrite with Kraasna conditional morphology.",
+      "allowlist": [
+        "karksin",
+        "paksin",
+        "taksin"
+      ]
     },
     {
       "id": "EST_ILLATIVE_SSE",
@@ -78,7 +107,18 @@
       "scope": "token",
       "regex": "(?iu)\\b[^\\W\\d_]['´’\\-\\wõäöüšžśńľŕĺťęǫəʌχγ]{2,}sse\\b",
       "message": "Looks like Standard Estonian illative -sse. Kraasna illative uses -he, -de/-te, or short illative.",
-      "hint": "Replace Estonian -sse with Kraasna illative morphology."
+      "hint": "Replace Estonian -sse with Kraasna illative morphology.",
+      "allowlist": [
+        "kasse",
+        "lusse",
+        "ilvesse",
+        "kotusse",
+        "küüsse",
+        "küüsse'",
+        "küüsse’",
+        "püsse",
+        "küsse"
+      ]
     },
     {
       "id": "EST_PL_ILLATIVE_DESSE_TESSE",
@@ -102,7 +142,17 @@
       "scope": "token",
       "regex": "(?iu)\\b[^\\W\\d_]['´’\\-\\wõäöüšžśńľŕĺťęǫəʌχγ]{2,}mas\\b",
       "message": "Looks like Estonian -mas supine. Kraasna supine inessive uses -mah/-man.",
-      "hint": "Check Kraasna supine inessive (-mah/-man)."
+      "hint": "Check Kraasna supine inessive (-mah/-man).",
+      "allowlist": [
+        "kolmas",
+        "toomas",
+        "kirmas",
+        "armas",
+        "thomas",
+        "hammas",
+        "lammas",
+        "tõmmas"
+      ]
     },
     {
       "id": "EST_MATA_FORM",
@@ -119,12 +169,27 @@
       "regex": "(?iu)\\b[^\\W\\d_]['´’\\-\\wõäöüšžśńľŕĺťęǫəʌχγ]{2,}ks\\b",
       "message": "May be Standard Estonian translative -ks. Kraasna translative is -s.",
       "hint": "Use Kraasna archaic -s translative.",
-      "allowlist": ["maks", "seks", "kaks", "üks", "miks"]
+      "allowlist": [
+        "maks",
+        "seks",
+        "kaks",
+        "üks",
+        "miks"
+      ]
     }
   ],
   "do_not_flag_suffixes": [
-    {"suffix": "h/n", "reason": "Kraasna inessive characteristically uses -h or -n."},
-    {"suffix": "s", "reason": "Kraasna translative is -s and s-conjugation 3sg present is -s."},
-    {"suffix": "st", "reason": "Kraasna elative uses -st."}
+    {
+      "suffix": "h/n",
+      "reason": "Kraasna inessive characteristically uses -h or -n."
+    },
+    {
+      "suffix": "s",
+      "reason": "Kraasna translative is -s and s-conjugation 3sg present is -s."
+    },
+    {
+      "suffix": "st",
+      "reason": "Kraasna elative uses -st."
+    }
   ]
 }

@@ -4,7 +4,29 @@
   "purpose": "Flag likely modern Standard Estonian morphological leakage in intended Lutsi text while respecting Lutsi -n/-h inessive, -lõ/-le allative, glottal stop q/', palatalization (l', n', s', t'), and dual UPA/practical spellings.",
   "normalization": {
     "lowercase": true,
-    "preserve_chars": ["q", "õ", "ä", "ö", "ü", "š", "ž", "ś", "ń", "ľ", "ŕ", "ĺ", "ť", "d́", "ę", "ǫ", "ə", "ʌ", "´", "'", "’"],
+    "preserve_chars": [
+      "q",
+      "õ",
+      "ä",
+      "ö",
+      "ü",
+      "š",
+      "ž",
+      "ś",
+      "ń",
+      "ľ",
+      "ŕ",
+      "ĺ",
+      "ť",
+      "d́",
+      "ę",
+      "ǫ",
+      "ə",
+      "ʌ",
+      "´",
+      "'",
+      "’"
+    ],
     "token_regex": "[^\\W\\d_][^\\W\\d_'´’-]*['´’-]*[^\\W\\d_]*"
   },
   "rules": [
@@ -44,7 +66,7 @@
       "id": "EST_3SG_PRESENT_B",
       "severity": "warning",
       "scope": "token",
-      "regex": "(?iu)\\b[^\\W\\d_]['´’\\-\\wõäöüšžśńľŕĺťęǫəʌ]{2,}b\\b",
+      "regex": "(?iu)\\b[^\\W\\d_]['´’\\-\\wõäöüšžśńľŕĺťęǫəʌ]{2,}(?<!m)b\\b",
       "message": "May be Standard Estonian 3sg present -b. Lutsi 3sg present is endingless or -s (om, and, kirotas), not -b.",
       "hint": "Check attested Lutsi 3sg verb forms."
     },
@@ -70,7 +92,12 @@
       "scope": "token",
       "regex": "(?iu)\\b[^\\W\\d_]['´’\\-\\wõäöüšžśńľŕĺťęǫəʌ]{2,}(ksin|ksime|ksite)\\b",
       "message": "Looks like Standard Estonian conditional -ksin/-ksime/-ksite. Lutsi uses -si/-ssi.",
-      "hint": "Rewrite with Lutsi conditional morphology."
+      "hint": "Rewrite with Lutsi conditional morphology.",
+      "allowlist": [
+        "karksin",
+        "paksin",
+        "taksin"
+      ]
     },
     {
       "id": "EST_ILLATIVE_SSE",
@@ -78,7 +105,18 @@
       "scope": "token",
       "regex": "(?iu)\\b[^\\W\\d_]['´’\\-\\wõäöüšžśńľŕĺťęǫəʌ]{2,}sse\\b",
       "message": "Looks like Standard Estonian illative -sse. Lutsi illative uses -he, -de/-te, or short/geminate illative.",
-      "hint": "Replace Estonian -sse with Lutsi illative morphology."
+      "hint": "Replace Estonian -sse with Lutsi illative morphology.",
+      "allowlist": [
+        "kasse",
+        "lusse",
+        "ilvesse",
+        "kotusse",
+        "küüsse",
+        "küüsse'",
+        "küüsse’",
+        "püsse",
+        "küsse"
+      ]
     },
     {
       "id": "EST_PL_ILLATIVE_DESSE_TESSE",
@@ -102,7 +140,17 @@
       "scope": "token",
       "regex": "(?iu)\\b[^\\W\\d_]['´’\\-\\wõäöüšžśńľŕĺťęǫəʌ]{2,}mas\\b",
       "message": "Looks like Estonian -mas supine. Lutsi supine inessive is -man/-män or -mah/-mäh.",
-      "hint": "Check Lutsi supine inessive (-man/-mah)."
+      "hint": "Check Lutsi supine inessive (-man/-mah).",
+      "allowlist": [
+        "kolmas",
+        "toomas",
+        "kirmas",
+        "armas",
+        "thomas",
+        "hammas",
+        "lammas",
+        "tõmmas"
+      ]
     },
     {
       "id": "EST_MATA_FORM",
@@ -119,12 +167,27 @@
       "regex": "(?iu)\\b[^\\W\\d_]['´’\\-\\wõäöüšžśńľŕĺťęǫəʌ]{2,}ks\\b",
       "message": "May be Estonian translative -ks. Lutsi translative is -s.",
       "hint": "Use Lutsi -s translative.",
-      "allowlist": ["maks", "seks", "kaks", "üks", "miks"]
+      "allowlist": [
+        "maks",
+        "seks",
+        "kaks",
+        "üks",
+        "miks"
+      ]
     }
   ],
   "do_not_flag_suffixes": [
-    {"suffix": "n/h", "reason": "Lutsi inessive uses -n or -h."},
-    {"suffix": "lõ/le", "reason": "Lutsi allative uses -lõ/-le."},
-    {"suffix": "q/'", "reason": "Practical Lutsi marks glottal stop with q or '; academic UPA preserves historical notation."}
+    {
+      "suffix": "n/h",
+      "reason": "Lutsi inessive uses -n or -h."
+    },
+    {
+      "suffix": "lõ/le",
+      "reason": "Lutsi allative uses -lõ/-le."
+    },
+    {
+      "suffix": "q/'",
+      "reason": "Practical Lutsi marks glottal stop with q or '; academic UPA preserves historical notation."
+    }
   ]
 }
