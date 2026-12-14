@@ -90,3 +90,23 @@ def repair_text(text: str, *, extra_map: dict[str, str] | None = None, config: s
                           known_umaleht=assume_damaged)
         return m.group(0) if new is None else new
     return WORD.sub(sub, text)
+
+
+def zh_sh_slot_fixer(text: str):
+    """For known Uma Leht text: a re.sub replacement that repairs only the Š/Ž slot
+    words (Ðetlandi -> Šetlandi, Þačeki -> Žačeki), as vro v1.9.12 (umaleht_font_v2).
+    Icelandic text keeps its þ/ð; real headline-font ś (naaś) is not touched."""
+    _, zh_sh = plan(text, assume_damaged=True)
+    genuine = load()["genuine"]
+
+    def sub(m: re.Match) -> str:
+        word = m.group(0)
+        if not set(word) & set("þÞðÐ"):
+            return word
+        new = repair_word(word, word_map={}, genuine=genuine, zh_sh=zh_sh)
+        return word if new is None else new
+    return sub
+
+
+def repair_zh_sh_slots(text: str) -> str:
+    return WORD.sub(zh_sh_slot_fixer(text), text)
