@@ -12,10 +12,10 @@ with its original permissive source selection.
 
 | Added component | Corpus units | Estonian pairs | Dictionary entries |
 | --- | ---: | ---: | ---: |
-| Uma Leht | 69,892 | — | — |
-| Setomaa, 2020 onward | 9,969 | — | — |
-| Võro `laused_n` provider usage examples | 30,201 | 30,201 | — |
-| Võro `vasted_n` provider phrase equivalents | — | — | 78,755 |
+| Uma Leht | 69,892 | – | – |
+| Setomaa, 2020 onward | 9,969 | – | – |
+| Võro `laused_n` provider usage examples | 30,201 | 30,201 | – |
+| Võro `vasted_n` provider phrase equivalents | – | – | 78,755 |
 | **Total added** | **110,062** | **30,201** | **78,755** |
 | **Whole v3 dataset** | **203,988** | **37,453** | **95,180** |
 

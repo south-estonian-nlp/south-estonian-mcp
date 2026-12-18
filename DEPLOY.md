@@ -10,7 +10,7 @@ volume from GitHub and deploy. Set `VRO_DATA_TAG` or `VRO_GIELLA_TAG` to
 select a specific release. For a locally built dataset, use `make deploy-local`.
 Use `make deploy-none` for a code-only update after the volume is ready.
 
-To update an existing deployment while retaining the stored Modal secret:
+Use these commands to update a deployment and keep the existing Modal secret.
 
 ```sh
 modal run modal_app.py::hydrate_release
