@@ -297,14 +297,14 @@ def build(source_path, output_path, wiki_paths, metadata_paths, publisher_parall
                 raise ValueError("Public database integrity check failed")
             for table, lang_column in UNIT_COUNTS.items():
                 sql = f"SELECT {lang_column}, count(*) FROM {table} GROUP BY {lang_column}"
-                print(table, json.dumps({"private": dict(source.execute(sql)),
+                print(table, json.dumps({"source": dict(source.execute(sql)),
                                          "public": dict(output.execute(sql).fetchall())}))
             print("sources", output.execute("SELECT source_slug,unit_count,translation_count,dict_entry_count FROM sources").fetchall())
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("source", type=Path, help="Private unified database, opened read-only")
+    parser.add_argument("source", type=Path, help="Source unified database, opened read-only")
     parser.add_argument("--wiki-dump", type=Path, action="append", required=True)
     parser.add_argument("--documents", type=Path, action="append", default=[], help="Source document metadata JSONL")
     parser.add_argument("--publisher-parallel", type=Path, help="Licensed publisher archive of paired .vro.txt and .et.txt files")

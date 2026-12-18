@@ -36,7 +36,8 @@ ClassifierMode = Literal["auto", "standalone", "context"]
 
 
 def _read_resource(relative_path: str) -> str:
-    return (REPO_ROOT / relative_path).read_text(encoding="utf-8")
+    rel = relative_path.removeprefix("resources/")
+    return (settings.resources_dir / rel).read_text(encoding="utf-8")
 
 
 def _mcp_path_from_env() -> str:

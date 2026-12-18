@@ -53,7 +53,7 @@ def document_texts(db, website_pages):
 
 
 def rebuild_word_frequencies(output, source, website_pages=()):
-    """Pool counts across documents, with private/public overlap counted once."""
+    """Pool counts across documents, with overlapping documents counted once."""
     counts = defaultdict(Counter)
     document_support = defaultdict(dict)
     source_units = set()

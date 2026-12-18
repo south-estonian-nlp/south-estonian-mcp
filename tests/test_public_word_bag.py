@@ -56,7 +56,7 @@ class PublicWordBagTests(unittest.TestCase):
                 ("web-unit", "web-doc", "wi_ee"),
                 ("attachment-unit", "attachment-doc", "wi_ee"),
                 ("file-unit", "file-doc", "wi_ee"),
-                ("private-unit", "private-doc", "vro_facebook"),
+                ("excluded-unit", "excluded-doc", "vro_facebook"),
             ])
             with tempfile.TemporaryDirectory() as directory:
                 root = Path(directory)

@@ -1,0 +1,94 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint-and-integrity:
+    name: Lint & Integrity
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install package and ruff
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e . ruff
+
+      - name: Check Python syntax & undefined names (ruff)
+        run: ruff check --select E9,F63,F7,F82 src tests
+
+      - name: Validate JSON rules, source manifest, grammar resources & MCP server boot
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from vro_mcp.server import create_server
+
+          # 1. Validate source manifest and all leakage/glyph JSON rule files
+          json_files = [Path("src/vro_mcp/sources-public.json")] + sorted(Path("src/vro_mcp/rules").glob("*.json"))
+          for path in json_files:
+              data = json.loads(path.read_text(encoding="utf-8"))
+              assert data, f"Empty JSON file: {path}"
+          print(f"Validated {len(json_files)} JSON files.")
+
+          # 2. Validate Markdown grammar resources are readable UTF-8 and non-empty
+          md_files = sorted(Path("src/vro_mcp/resources").rglob("*.md"))
+          assert md_files, "No Markdown resources found under src/vro_mcp/resources/"
+          for path in md_files:
+              text = path.read_text(encoding="utf-8").strip()
+              assert text, f"Empty resource file: {path}"
+          print(f"Validated {len(md_files)} Markdown grammar resources.")
+
+          # 3. Verify MCP server initializes cleanly with zero local data
+          server = create_server()
+          assert server is not None
+          print("MCP server initialized cleanly.")
+          PY
+
+      - name: Verify CLI entrypoint (south-estonian-mcp-check)
+        run: south-estonian-mcp-check
+
+  test:
+    name: Test (Python ${{ matrix.python-version }}, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        python-version: ["3.11", "3.12", "3.13"]
+        exclude:
+          - os: macos-latest
+            python-version: "3.11"
+          - os: macos-latest
+            python-version: "3.13"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+
+      - name: Install package and dev dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Run test suite
+        run: pytest -v

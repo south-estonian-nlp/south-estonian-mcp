@@ -255,6 +255,8 @@ class SmokeTests(unittest.TestCase):
         self.assertNotIn("analyses", result)
 
     def test_suggest_correction_combines_dictionary_generation_and_analyzer(self) -> None:
+        if not self.tools.settings.south_estonian_db.exists():
+            self.skipTest("South Estonian database not present")
         result = self.tools.suggest_correction("seotud")
         if not result.get("alternatives") or result["alternatives"][0] != "köüdet":
             self.skipTest("public dictionary does not contain the expected köütmä correction path")
