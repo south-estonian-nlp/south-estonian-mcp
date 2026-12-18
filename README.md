@@ -1,9 +1,9 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.svg" />
-  <source media="(prefers-color-scheme: light)" srcset="assets/banner-light.svg" />
-  <img src="assets/banner-dark.svg" alt="South Estonian MCP — title above a woven South Estonian kirivöö belt" width="100%" />
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/south-estonian-nlp/south-estonian-mcp/main/assets/banner-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/south-estonian-nlp/south-estonian-mcp/main/assets/banner-light.svg" />
+  <img src="https://raw.githubusercontent.com/south-estonian-nlp/south-estonian-mcp/main/assets/banner-dark.svg" alt="South Estonian MCP — title above a woven South Estonian kirivöö belt" width="100%" />
 </picture>
 
 An MCP server that gives AI assistants dictionaries, corpora, morphology and proofing tools<br />for Võro, Seto, Mulgi, Tartu, Leivu, Lutsi and Kraasna.
@@ -26,11 +26,11 @@ It is pre-1.0. Tools and dataset releases still change; set `VRO_DATA_TAG` to pi
 <table>
   <tr>
     <td align="center" width="50%">
-      <img src="assets/modal-setup-claude-code-usage-example.gif" alt="South Estonian MCP in Claude Code" width="100%" />
+      <img src="https://raw.githubusercontent.com/south-estonian-nlp/south-estonian-mcp/main/assets/modal-setup-claude-code-usage-example.gif" alt="South Estonian MCP in Claude Code" width="100%" />
       <br /><sub>Claude Code</sub>
     </td>
     <td align="center" width="50%">
-      <img src="assets/chatgpt-using-mcp-example.gif" alt="South Estonian MCP in ChatGPT" width="100%" />
+      <img src="https://raw.githubusercontent.com/south-estonian-nlp/south-estonian-mcp/main/assets/chatgpt-using-mcp-example.gif" alt="South Estonian MCP in ChatGPT" width="100%" />
       <br /><sub>ChatGPT, through a server hosted on Modal</sub>
     </td>
   </tr>

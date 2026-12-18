@@ -12,7 +12,7 @@ PYTHONPATH=src .venv/bin/python scripts/build_public_data.py /path/to/source.db 
   --documents /path/to/setomaa-metadata.jsonl \
   --publisher-parallel /path/to/paralleelkorpus-master \
   --estonian-ids /path/to/ids_et_dictionary.tsv \
-  --website-corpus-root /path/to/vro-corpora
+  --website-corpus-root /path/to/website-corpus
 
 python3 src/vro_mcp/public_data.py data/south_estonian_public.db
 make test

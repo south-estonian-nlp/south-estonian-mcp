@@ -47,7 +47,7 @@ image = (
     )
     # App code (small) is added last so Modal can mount it efficiently at startup.
     .add_local_dir("src", "/app/src")
-    .add_local_dir("resources", "/app/resources")
+    .add_local_dir("src/vro_mcp/resources", "/app/resources")
     .add_local_dir("tools/giella/bin", "/app/tools/giella/bin")
 )
 
@@ -72,26 +72,29 @@ def _download_and_extract(url: str, destination: Path) -> None:
 @app.function(
     image=image,
     volumes={"/data": data},
-    timeout=600,
+    timeout=900,
 )
 def hydrate_release_data(
     *,
     force: bool = False,
-    repo: str = "Leo-Martin-Pala/south-estonian-mcp",
-    data_tag: str = "data-v6-nc",
-    giella_tag: str = "giella-v1",
+    data_repo: str = "south-estonian-nlp/south-estonian-mcp-data",
+    data_edition: str = "research",
+    data_rev: str = "v7",
+    giella_repo: str = "south-estonian-nlp/south-estonian-models",
+    giella_rev: str = "giella-v3.2",
 ):
     data_root = Path("/data")
     db_path = data_root / "south_estonian_public.db"
+    wordnet_path = data_root / "lewn-public.xml"
     giella_root = data_root / "giella-share"
     release_marker = data_root / ".dataset-release"
-    release = f"{repo}@{data_tag}"
+    release = f"hf://datasets/{data_repo}@{data_rev}/{data_edition}"
     installed_release = release_marker.read_text().strip() if release_marker.exists() else None
 
     if force or not db_path.exists() or installed_release != release:
         from vro_mcp.public_data import verify_public_data
 
-        url = f"https://github.com/{repo}/releases/download/{data_tag}/vro-data.tar.xz"
+        url = f"https://huggingface.co/datasets/{data_repo}/resolve/{data_rev}/{data_edition}/vro-data.tar.xz"
         with tempfile.TemporaryDirectory() as extracted:
             extracted_root = Path(extracted)
             _download_and_extract(url, extracted_root)
@@ -100,18 +103,33 @@ def hydrate_release_data(
             staged = data_root / f".{db_path.name}.incoming"
             shutil.copy2(source, staged)
             staged.replace(db_path)
+            wn_source = extracted_root / wordnet_path.name
+            if wn_source.exists():
+                wn_staged = data_root / f".{wordnet_path.name}.incoming"
+                shutil.copy2(wn_source, wn_staged)
+                wn_staged.replace(wordnet_path)
         release_marker.write_text(release + "\n")
         print("Public dataset is present in the Modal Volume.")
     else:
         print("Public dataset already exists; skipping release download.")
 
     if force or not giella_root.exists():
-        url = f"https://github.com/{repo}/releases/download/{giella_tag}/giella-share.tar.xz"
-        giella_root.mkdir(parents=True, exist_ok=True)
-        _download_and_extract(url, giella_root)
-        print("Giella artifacts are present in the Modal Volume.")
+        base_url = f"https://huggingface.co/{giella_repo}/resolve/{giella_rev}/giella"
+        for lang in ("vro", "seto", "mulgi"):
+            (giella_root / "giella" / lang).mkdir(parents=True, exist_ok=True)
+            for fst in ("analyser-gt-norm.hfstol", "analyser-gt-desc.hfstol", "generator-gt-norm.hfstol"):
+                urllib.request.urlretrieve(
+                    f"{base_url}/{lang}/{fst}",
+                    giella_root / "giella" / lang / fst,
+                )
+            (giella_root / "voikko" / "3").mkdir(parents=True, exist_ok=True)
+            urllib.request.urlretrieve(
+                f"{base_url}/{lang}/{lang}.zhfst",
+                giella_root / "voikko" / "3" / f"{lang}.zhfst",
+            )
+        print("GiellaLT v3.2 artifacts are present in the Modal Volume.")
     else:
-        print("Giella artifacts already exist; skipping release download.")
+        print("GiellaLT artifacts already exist; skipping download.")
 
     data.commit()
 
@@ -119,14 +137,13 @@ def hydrate_release_data(
 @app.local_entrypoint()
 def hydrate_release():
     force = os.getenv("FORCE_DATA", "0") == "1"
-    repo = os.getenv("VRO_DATA_REPO", "Leo-Martin-Pala/south-estonian-mcp")
-    data_tag = os.getenv("VRO_DATA_TAG", "data-v6-nc")
-    giella_tag = os.getenv("VRO_GIELLA_TAG", "giella-v1")
     hydrate_release_data.remote(
         force=force,
-        repo=repo,
-        data_tag=data_tag,
-        giella_tag=giella_tag,
+        data_repo=os.getenv("VRO_DATA_HF_REPO", "south-estonian-nlp/south-estonian-mcp-data"),
+        data_edition=os.getenv("VRO_DATA_EDITION", "research"),
+        data_rev=os.getenv("VRO_DATA_REV", "v7"),
+        giella_repo=os.getenv("VRO_GIELLA_HF_REPO", "south-estonian-nlp/south-estonian-models"),
+        giella_rev=os.getenv("VRO_GIELLA_HF_REVISION", "giella-v3.2"),
     )
 
 

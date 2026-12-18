@@ -1,4 +1,4 @@
-"""Copy of vro-corpora/scripts/lib/umaleht_glyph_words.py (keep in sync).
+"""Uma Leht legacy-glyph word fixes.
 
 Word-level repair of Uma Leht legacy-font glyphs in text without PDF spans.
 

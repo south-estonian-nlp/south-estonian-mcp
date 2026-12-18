@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Backfill missing 512D int8 Voyage-4-Nano vectors into south_estonian_public.db.
 
-1. Copies exact-text reusable 512D int8 vectors from a private snapshot (read-only).
+1. Optionally copies exact-text reusable 512D int8 vectors from an existing database (read-only).
 2. Embeds all remaining unique texts locally with Voyage-4-Nano (document role, 512D int8).
 3. Drops and rebuilds the three libSQL vector indexes and verifies DB integrity.
 """
@@ -38,23 +38,23 @@ def drop_vector_indexes(pub_path: Path) -> None:
         con.commit()
 
 
-def copy_reusable_vectors(pub_path: Path, priv_path: Path) -> None:
-    """Copy exact-text matching vectors from priv_path into pub_path where NULL."""
+def copy_reusable_vectors(pub_path: Path, src_path: Path) -> None:
+    """Copy exact-text matching vectors from src_path into pub_path where NULL."""
     t0 = time.time()
     with closing(sqlite3.connect(str(pub_path))) as con:
         con.execute("PRAGMA journal_mode=WAL")
         con.execute("PRAGMA synchronous=NORMAL")
-        con.execute("ATTACH DATABASE ? AS priv", (str(priv_path.resolve()),))
+        con.execute("ATTACH DATABASE ? AS src", (str(src_path.resolve()),))
         for tbl, pk, txt_col, vec_col, _ in TABLES:
             before = con.execute(f"SELECT count(*) FROM main.{tbl} WHERE {vec_col} IS NULL").fetchone()[0]
             if before == 0:
                 continue
-            print(f"[reuse] {tbl}: building temp text->vec map from private DB...", flush=True)
+            print(f"[reuse] {tbl}: building temp text->vec map from source DB...", flush=True)
             con.execute("DROP TABLE IF EXISTS temp._reuse_map")
             con.execute("CREATE TEMP TABLE _reuse_map (txt TEXT PRIMARY KEY, vec BLOB)")
             con.execute(
                 f"INSERT OR IGNORE INTO temp._reuse_map (txt, vec) "
-                f"SELECT {txt_col}, {vec_col} FROM priv.{tbl} "
+                f"SELECT {txt_col}, {vec_col} FROM src.{tbl} "
                 f"WHERE {vec_col} IS NOT NULL AND {txt_col} IS NOT NULL AND {txt_col} != ''"
             )
             con.execute(
@@ -67,7 +67,7 @@ def copy_reusable_vectors(pub_path: Path, priv_path: Path) -> None:
             after = con.execute(f"SELECT count(*) FROM main.{tbl} WHERE {vec_col} IS NULL").fetchone()[0]
             print(f"[reuse] {tbl}: copied {before - after:,} vectors ({after:,} still missing)", flush=True)
         con.execute("DROP TABLE IF EXISTS temp._reuse_map")
-        con.execute("DETACH DATABASE priv")
+        con.execute("DETACH DATABASE src")
     print(f"[reuse] Done in {time.time() - t0:.1f}s", flush=True)
 
 
@@ -167,14 +167,14 @@ def backfill_with_model(pub_path: Path, model_dir: Path, batch_size: int = 128, 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--db", type=Path, default=ROOT / "data/south_estonian_public.db")
-    parser.add_argument("--private-db", type=Path, default=ROOT.parent / "voro-mcp-private/data/south_estonian.db")
-    parser.add_argument("--model-dir", type=Path, default=ROOT.parent / "voro-mcp-private/models/voyage_4_nano")
+    parser.add_argument("--source-db", type=Path, default=None, help="Optional existing SQLite DB to reuse vectors from")
+    parser.add_argument("--model-dir", type=Path, default=ROOT / "models/voyage_4_nano")
     parser.add_argument("--batch-size", type=int, default=128)
     args = parser.parse_args()
 
     drop_vector_indexes(args.db)
-    if args.private_db and args.private_db.is_file():
-        copy_reusable_vectors(args.db, args.private_db)
+    if args.source_db and args.source_db.is_file():
+        copy_reusable_vectors(args.db, args.source_db)
     backfill_with_model(args.db, args.model_dir, batch_size=args.batch_size)
 
 

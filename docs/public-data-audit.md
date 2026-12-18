@@ -76,33 +76,28 @@ stores word forms and counts, with no links to
 individual documents or usage examples. Some input sources have unknown
 redistribution terms. The bundled notice records this for the aggregate.
 
-## v2 baseline and private comparison
+## v2 permissive baseline
 
-The public build uses licenses and public-domain notices that support
+The v2 public build uses licenses and public-domain notices that support
 redistribution and adaptation, including commercial use. The builder admits
-sources by exact identity. The private unified snapshot is the denominator.
-The public totals include the publisher line-aligned parallel recovery, so they
-measure available coverage after the upgrade. The counts are rows and may
-include several senses or examples for the same term.
+sources by exact identity. The counts are rows and may include several senses
+or examples for the same term.
 
-| Variety | Corpus units public / private | Dictionary entries public / private | Stored translations public / private |
+| Variety | Corpus units | Dictionary entries | Stored translations |
 | --- | ---: | ---: | ---: |
-| Võro | 83,755 / 407,339 | 9,182 / 151,755 | 7,252 / 209,325 |
-| Seto | 10,144 / 139,502 | 1,732 / 64,888 | 0 / 212,947 |
-| Mulgi | 27 / 141,255 | 1,999 / 38,938 | 0 / 20,395 |
-| Tartu | 0 / 8,617 | 2,302 / 14,845 | 0 / 8,387 |
-| Leivu | 0 / 253 | 449 / 1,877 | 0 / 46 |
-| Lutsi | 0 / 2,561 | 718 / 3,010 | 0 / 1,477 |
-| Kraasna | 0 / 147 | 43 / 173 | 0 / 106 |
-| **Total** | **93,926 / 699,674** | **16,425 / 275,486** | **7,252 / 452,683** |
+| Võro | 83,755 | 9,182 | 7,252 |
+| Seto | 10,144 | 1,732 | 0 |
+| Mulgi | 27 | 1,999 | 0 |
+| Tartu | 0 | 2,302 | 0 |
+| Leivu | 0 | 449 | 0 |
+| Lutsi | 0 | 718 | 0 |
+| Kraasna | 0 | 43 | 0 |
+| **Total** | **93,926** | **16,425** | **7,252** |
 
-The public build has 86.58% fewer corpus units, 94.04% fewer dictionary entry
-rows, and 98.40% fewer stored translations than the private snapshot.
-Stored translations in the public build are human Võro–Estonian examples.
+Stored translations in the v2 build are human Võro–Estonian examples.
 They include 7,238 pairs from the publisher's line-aligned archive and 14
 previously verified pairs. Three archive files with unequal line counts were
-skipped for automatic line alignment. The private denominator also includes
-machine and LLM translations whose target-side provenance is incomplete.
+skipped for automatic line alignment.
 
 The earlier public release had 43,503 corpus segments. The new total is 2.16
 times as large by row count, with different segmentation. The earlier
@@ -130,13 +125,10 @@ through full-text search.
   contributes 27 Mulgi corpus units.
   [National Library catalog](https://www.digar.ee/arhiiv/et/raamatud/184835)
 - **Setomaa.** The permitted corpus is the licensed 2006–2013 distribution.
-  The extraction memo records that the download agreement identified CC BY-SA
-  3.0. The separate collected PDF source has 77,065 private units and needs
-  its own grant or exact matches against the licensed archive.
+  The download agreement identified CC BY-SA 3.0.
   [META-SHARE distribution](https://metashare.ut.ee/repository/browse/setomaa-newspaper-corpus/3303e60ca0d411eebb4773db10791bcf2d01e0b55ce2419db34ef402460a1c99/)
-- **Synaq.** The official catalog lists the portal under a proprietary license.
-  The Synaq scrape contributes 65,309 private dictionary entries. Seek a
-  license for a specific dictionary export from the Võro Institute.
+- **Synaq.** The official catalog lists the portal under a proprietary license
+  and is excluded unless a specific dictionary export is granted by the Võro Institute.
   [META-SHARE record](https://metashare.ut.ee/repository/browse/sunaqorg-web-dictionary-of-voro-and-seto-languages/4b3cdd6ca0d411eebb4773db10791bcf741086378b9d4181b1395028dc86e5c2/)
 - **EKI dictionaries.** The EMS catalog says CC BY for an `a–pari` edition
   whose availability is under negotiation. The 2011 Old Võru record says
@@ -188,10 +180,8 @@ terms vary. [Dataset card](https://huggingface.co/datasets/tartuNLP/smugri4-data
 
 The [provider source list](https://huggingface.co/datasets/tartuNLP/smugri4-data/blob/main/corpus_source.md)
 identifies each component. The public release uses the original licensed
-distributions of the three matched components. The private MCP's five
-SMUGRI-labelled sources account for 216,980 corpus units, 234,971 stored
-translations and 102,131 dictionary rows. Matching exact source works and
-deduplicating against the public corpus comes before estimating new coverage.
+distributions of the three matched components alongside verified noncommercial
+SMUGRI-4 imports.
 
 ## Highest-impact improvements
 
