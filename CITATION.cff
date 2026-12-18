@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "South Estonian MCP"
+type: software
+authors:
+  - name: "South Estonian NLP contributors"
+repository-code: "https://github.com/south-estonian-nlp/south-estonian-mcp"
+license: MIT
+version: "0.2.0"
+date-released: "2026-12-06"
+keywords:
+  - mcp
+  - model-context-protocol
+  - voro
+  - seto
+  - mulgi
+  - south-estonian
+  - low-resource-languages
