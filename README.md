@@ -3,10 +3,10 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/south-estonian-nlp/south-estonian-mcp/main/assets/banner-dark.svg" />
   <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/south-estonian-nlp/south-estonian-mcp/main/assets/banner-light.svg" />
-  <img src="https://raw.githubusercontent.com/south-estonian-nlp/south-estonian-mcp/main/assets/banner-dark.svg" alt="South Estonian MCP — title above a woven South Estonian kirivöö belt" width="100%" />
+  <img src="https://raw.githubusercontent.com/south-estonian-nlp/south-estonian-mcp/main/assets/banner-dark.svg" alt="South Estonian MCP title above a woven South Estonian kirivöö belt" width="100%" />
 </picture>
 
-An MCP server that gives AI assistants dictionaries, corpora, morphology and proofing tools<br />for Võro, Seto, Mulgi, Tartu, Leivu, Lutsi and Kraasna.
+South Estonian dictionaries, corpora and language tools for AI assistants.
 
 <p>
   <a href="https://modelcontextprotocol.io"><img src="https://img.shields.io/badge/MCP-server-D91C2B?style=flat-square&labelColor=18181B" alt="MCP server" /></a>
@@ -17,9 +17,11 @@ An MCP server that gives AI assistants dictionaries, corpora, morphology and pro
 
 </div>
 
-Language models write South Estonian badly: they invent words and slip Standard Estonian forms into Võro or Seto text. This server lets them look things up instead. It runs locally, and only `translate_mt` needs a network connection.
+Check translations against dictionary entries and examples from published texts.
 
-It is pre-1.0. Tools and dataset releases still change; set `VRO_DATA_TAG` to pin a dataset version.
+The server runs locally. `translate_mt` can use an online service or a local model.
+
+Tools and datasets may change before 1.0. Set `VRO_DATA_TAG` to pin a dataset version.
 
 ## Demo
 
@@ -36,7 +38,7 @@ It is pre-1.0. Tools and dataset releases still change; set `VRO_DATA_TAG` to pi
   </tr>
 </table>
 
-Things you can ask once it is connected:
+### Example prompts
 
 - "How do you say 'forest' in Võro, Seto and Mulgi? Show a real sentence for each."
 - "Check this Võro paragraph for Standard Estonian forms and spelling mistakes."
@@ -57,19 +59,21 @@ make data          # downloads the dataset (about 800 MB)
 
 Then add it to your client.
 
-Claude Code:
+### Claude Code
 
 ```sh
 claude mcp add south-estonian -- "$PWD/.venv/bin/south-estonian-mcp"
 ```
 
-Codex CLI:
+### Codex CLI
 
 ```sh
 codex mcp add south-estonian -- "$PWD/.venv/bin/south-estonian-mcp"
 ```
 
-Claude Desktop, Cursor and other clients: run `make local-url` to print a config snippet with your paths filled in. It looks like this:
+### Claude Desktop, Cursor and other clients
+
+Run `make local-url` to print the configuration with your local paths.
 
 ```json
 {
@@ -118,13 +122,13 @@ Corpus results come with their source. Run `check_setup` to see which optional p
 <details>
 <summary>MCP resources and old tool names</summary>
 
-Grammar notes are also exposed as MCP resources:
+You can also read the grammar notes as MCP resources.
 
 - `vro://grammar/noun-cases`, `vro://grammar/verb-conjugation`, `vro://grammar/orthography-and-standard`
 - `vro://guide/translator-prompt`, a workflow for translating and post-editing with these tools
-- `southestonian://language/{lang}/{topic}` for each language. Topics: `overview`, `nouns`, `verbs`, `vocabulary`, `sources`, `guide`, `pronouns`, `comparison`, `numerals`, `inflection-tables`, `paradigms`
+- `southestonian://language/{lang}/{topic}` for each language. Available topics include `overview`, `nouns`, `verbs`, `vocabulary`, `sources`, `guide`, `pronouns`, `comparison`, `numerals`, `inflection-tables`, `paradigms`
 
-Old Võro-only tool names still work: `lookup_word`, `find_usage_examples`, `lint_estonian_leakage`, `find_estonian_leakage`, `spellcheck_vro`, `grammar_check_vro`, `translate_vro`.
+The original Võro tools still work, including `lookup_word`, `find_usage_examples`, `lint_estonian_leakage`, `find_estonian_leakage`, `spellcheck_vro`, `grammar_check_vro`, `translate_vro`.
 
 </details>
 
@@ -184,5 +188,3 @@ Sources and licences for each part of the data are listed in the [data audit](do
   url    = {https://github.com/south-estonian-nlp/south-estonian-mcp},
 }
 ```
-
-GitHub's "Cite this repository" button uses [CITATION.cff](CITATION.cff).
