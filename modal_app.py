@@ -79,7 +79,7 @@ def hydrate_release_data(
     force: bool = False,
     data_repo: str = "south-estonian-nlp/south-estonian-mcp-data",
     data_edition: str = "research",
-    data_rev: str = "v7",
+    data_rev: str = "v1",
     giella_repo: str = "south-estonian-nlp/south-estonian-models",
     giella_rev: str = "giella-v3.2",
 ):
@@ -141,7 +141,7 @@ def hydrate_release():
         force=force,
         data_repo=os.getenv("VRO_DATA_HF_REPO", "south-estonian-nlp/south-estonian-mcp-data"),
         data_edition=os.getenv("VRO_DATA_EDITION", "research"),
-        data_rev=os.getenv("VRO_DATA_REV", "v7"),
+        data_rev=os.getenv("VRO_DATA_REV", "v1"),
         giella_repo=os.getenv("VRO_GIELLA_HF_REPO", "south-estonian-nlp/south-estonian-models"),
         giella_rev=os.getenv("VRO_GIELLA_HF_REVISION", "giella-v3.2"),
     )

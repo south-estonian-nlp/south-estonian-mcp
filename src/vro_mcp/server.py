@@ -267,6 +267,10 @@ def create_server() -> Any:
             equivalents, part of speech, EstWN/ILI synset IDs, and Estonian
             (EstWN 2.7) and English (OEWN 2024) definitions. Use a dictionary
             lemma for inflected forms. Limit up to 50 senses.
+
+            WARNING: LE-WordNet is an experimental resource and may contain
+            sense-mapping or lemma mistakes. Cross-check important forms and
+            meanings with `lookup_words` or `search_corpus`.
             """
             return wordnet.lookup(word, lang, pos, limit)
 
@@ -281,6 +285,10 @@ def create_server() -> Any:
 
             Pass a synset_id from lookup_south_estonian_wordnet and the same
             variety. Defaults to all three relation types. Limit up to 50 targets.
+
+            WARNING: LE-WordNet is an experimental resource and may contain
+            sense-mapping or relation mistakes. Cross-check important forms and
+            meanings with `lookup_words` or `search_corpus`.
             """
             return wordnet.relations(synset_id, lang, relation, limit)
 

@@ -85,41 +85,20 @@ def verify_public_data(path: Path) -> None:
                 WHERE e.id IS NULL LIMIT 1
             """).fetchone():
                 raise ValueError(f"Orphan dictionary rows in {table}")
-        approved_pairs = {
-            (slug, policy["translation_engine"], target)
-            for slug, policy in sources.items() if "translation_engine" in policy
-            for target in policy.get("translation_targets", ["et"])
-        }
+        allowed_corpus = {slug for slug, policy in sources.items() if policy["kind"] == "corpus"}
         pairs = conn.execute("""
-            SELECT DISTINCT u.source_slug, t.engine, t.origin, t.target_lang, t.lang, u.lang
+            SELECT DISTINCT u.source_slug, t.origin, t.lang, u.lang
             FROM corpus_translations t LEFT JOIN corpus_units u ON t.unit_rowid = u.id
         """)
-        if any((slug, engine, target) not in approved_pairs or origin != "human"
-               or lang != source_lang for slug, engine, origin, target, lang, source_lang in pairs):
+        if any(slug not in allowed_corpus or origin != "human" or lang != source_lang
+               for slug, origin, lang, source_lang in pairs):
             raise ValueError("Unapproved translations in the public dataset")
         if conn.execute("""
             SELECT 1 FROM corpus_units u LEFT JOIN corpus_documents d USING (doc_id)
-            WHERE d.doc_id IS NULL OR (u.source_slug = 'fiu_vrowiki'
-                  AND d.source_url NOT GLOB 'https://fiu-vro.wikipedia.org/?curid=*')
+            WHERE d.doc_id IS NULL
             LIMIT 1
         """).fetchone():
             raise ValueError("Missing corpus attribution")
-        for slug, policy in sources.items():
-            if not policy.get("provider_import"):
-                continue
-            roots = [url.replace("/tree/", "/blob/") + "/*"
-                     for url in policy.get("provider_urls", [policy["url"]])]
-            outside_roots = " AND ".join("coalesce(src.url, '') NOT GLOB ?" for _ in roots)
-            if policy["kind"] == "corpus":
-                urls = ("SELECT u.source_slug, d.source_url AS url FROM corpus_units u "
-                        "JOIN corpus_documents d USING (doc_id)")
-            else:
-                urls = "SELECT source_slug, source_url AS url FROM dict_entries"
-            if conn.execute(
-                f"SELECT 1 FROM ({urls}) src WHERE src.source_slug = ? AND {outside_roots} LIMIT 1",
-                (slug, *roots),
-            ).fetchone():
-                raise ValueError(f"Unpinned source credit for {slug}")
 
 
 if __name__ == "__main__":

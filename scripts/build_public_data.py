@@ -1,332 +1,489 @@
 #!/usr/bin/env python3
-"""Export a new public database and attribution from reviewed source records."""
+"""Build public South Estonian MCP databases directly and exclusively from vro-corpora Postgres.
+
+Never bypasses vro-corpora: all corpus units, human translations, dictionary entries,
+and 512D Matryoshka voyage-4-large embeddings come straight from vro-corpora's active
+PostgreSQL releases.
+
+Usage:
+    # Step 1 (in vro-corpora venv with psycopg + numpy):
+    python scripts/build_public_data.py export --edition open --out /path/to/open.db
+    python scripts/build_public_data.py export --edition research --out /path/to/research.db
+
+    # Step 2 (in venv with libsql):
+    python scripts/build_public_data.py finalize --db /path/to/open.db
+    python scripts/build_public_data.py finalize --db /path/to/research.db
+"""
 from __future__ import annotations
 
 import argparse
-import csv
 import hashlib
 import json
 import os
+import re
 import sqlite3
-import tempfile
-import xml.etree.ElementTree as ET
-from collections import defaultdict
-from contextlib import closing
+import sys
+import time
+import unicodedata
+from collections import Counter, defaultdict
 from pathlib import Path
 
-import libsql
-
-from import_smugri4 import import_smugri4
-from public_website_scrapes import import_website_scrapes, website_page_credits
-from public_word_bag import rebuild_word_frequencies
-
-from vro_mcp.db import PUBLIC_SOURCES, _norm_gloss
-from vro_mcp.public_data import APPLICATION_ID, verify_public_data
-from vro_mcp.umaleht_glyph_words import repair_text
-
 ROOT = Path(__file__).resolve().parents[1]
-SOURCES = PUBLIC_SOURCES
-VECTOR_COLUMNS = {
-    "corpus_units": ("orig_vec", "idx_corpus_orig_vec"),
-    "corpus_translations": ("tr_vec", "idx_translations_vec"),
-    "dict_definitions": ("def_vec", "idx_dict_def_vec"),
-}
-UNIT_COUNTS = {
-    "corpus_units": "lang",
-    "corpus_translations": "lang",
-    "dict_entries": "lang",
-}
+sys.path.insert(0, str(ROOT / "src"))
+
+from vro_mcp.public_data import APPLICATION_ID, SOURCES_FILE, verify_public_data
+from vro_mcp.tokenization import tokenize
+
+_COMBINING_ACUTE = "\u0301"
+_PALATALIZABLE = frozenset("dlnrstDLNRST")
+_LOOKUP_STRIP_CHARS = frozenset("´ʼ’‘'`·•|")
 
 
-def copy_rows(source, output, table, where, args=()):
-    columns = [row[1] for row in output.execute(f"PRAGMA table_info({table})").fetchall()]
-    fields = ",".join(columns)
-    slots = ",".join("?" for _ in columns)
-    rows = source.execute(f"SELECT {fields} FROM {table} WHERE {where}", args)
-    insert = f"INSERT INTO {table} ({fields}) VALUES ({slots})"
-    while batch := rows.fetchmany(2000):
-        output.executemany(insert, batch)
-
-
-def wiki_documents(paths):
-    for path in paths:
-        with path.open("rb") as stream:
-            events = ET.iterparse(stream, events=("start", "end"))
-            _, root = next(events)
-            namespace = root.tag.split("}")[0] + "}" if "}" in root.tag else ""
-            for event, page in events:
-                if event != "end" or page.tag != namespace + "page":
-                    continue
-                page_id = page.findtext(namespace + "id")
-                title = page.findtext(namespace + "title")
-                if page_id and title:
-                    key = "fiu_vrowiki:" + hashlib.sha1(f"fiu_vrowiki:{page_id}".encode()).hexdigest()[:16]
-                    yield key, (title, "Võro Wikipedia contributors",
-                                f"https://fiu-vro.wikipedia.org/?curid={page_id}")
-                root.clear()
-
-
-def import_publisher_parallel(output, directory):
-    """Use the publisher's documented line alignment, preserving blank/comment slots."""
-    existing = set(output.execute(
-        "SELECT doc_id, text FROM corpus_units WHERE source_slug = 'paraleelkorpus'"
-    ).fetchall())
-    units = []
-    translations = []
-    next_id = output.execute("SELECT coalesce(max(id), 0) FROM corpus_units").fetchone()[0]
-    for source_file in sorted(directory.glob("*.vro.txt")):
-        name = source_file.name.removesuffix(".vro.txt")
-        target_file = directory / f"{name}.et.txt"
-        if not name.isdecimal() or name == "225" or not target_file.is_file():
+def normalize_db_text(value: str) -> str:
+    text = unicodedata.normalize("NFD", (value or "").strip())
+    out: list[str] = []
+    for ch in text:
+        if ch == _COMBINING_ACUTE and out and out[-1] in _PALATALIZABLE:
             continue
-        source_lines = source_file.read_text(encoding="utf-8-sig").splitlines()
-        target_lines = target_file.read_text(encoding="utf-8-sig").splitlines()
-        if len(source_lines) != len(target_lines):
-            print(f"Skipped publisher alignment with unequal line counts: {name}")
+        if ch in _LOOKUP_STRIP_CHARS:
             continue
-        # Use distinct IDs since the unified snapshot has different segmentation.
-        doc_id = f"paraleelkorpus:publisher:{name}"
-        for index, (source_line, target_line) in enumerate(zip(source_lines, target_lines)):
-            # Uma Leht legacy-font glyphs (palïo = pall'o) in the Võro side; see vro_mcp/umaleht_glyph_words.py
-            text, translation = repair_text(source_line.strip()), target_line.strip()
-            if not text or text.startswith("#") or (f"paraleelkorpus:{name}", text) in existing:
-                continue
-            next_id += 1
-            units.append((next_id, f"{doc_id}:{index + 1}", doc_id, index, text))
-            if translation and not translation.startswith("#"):
-                translations.append((next_id, translation))
-    output.executemany(
-        "INSERT INTO corpus_units (id, unit_id, lang, unit_level, doc_id, unit_idx, source_slug, "
-        "text, lid_lang, lid_conf) VALUES (?, ?, 'vro', 'sentence', ?, ?, 'paraleelkorpus', ?, 'vro', 0)",
-        units,
-    )
-    output.executemany(
-        "INSERT INTO corpus_translations (unit_rowid, lang, target_lang, translated_text, origin, engine, reliability) "
-        "VALUES (?, 'vro', 'et', ?, 'human', 'paraleelkorpus', 950)",
-        translations,
-    )
-    print(f"Added {len(units)} publisher text units and {len(translations)} human parallel pairs")
+        out.append(ch)
+    return re.sub(r"\s+", " ", unicodedata.normalize("NFC", "".join(out))).strip().lower()
+
+SCHEMA_SQL = (Path(__file__).resolve().parent / "public_data_schema.sql").read_text(encoding="utf-8")
+OPEN_LICENSES = frozenset({"CC-BY-4.0", "CC-BY-SA-3.0", "CC-BY-SA-4.0", "Public Domain"})
+SOUTH_ESTONIAN_LANGS = ("vro", "seto", "mulgi", "tartu", "leivu", "lutsi", "kraasna")
+CHUNK_VERSION = "chars1600-overlap200-v1"
+VEC_DIM = 512
+
+VEC_TABLES = (
+    ("dict_definitions", "id", "def_vec", "idx_dict_def_vec"),
+    ("corpus_translations", "id", "tr_vec", "idx_translations_vec"),
+    ("corpus_units", "id", "orig_vec", "idx_corpus_orig_vec"),
+)
 
 
-def import_estonian_ids(output, path):
-    with path.open(encoding="utf-8-sig", newline="") as stream:
-        terms = defaultdict(set)
-        for row in csv.DictReader(stream, delimiter="\t"):
-            term = row["Estonian_StandOrth"].strip()
-            if term:
-                terms[(row["chapter_id"], row["entry_id"])].add(term)
+def _first_chunk(text: str, maximum: int = 1600) -> str:
+    text = text.strip()
+    if len(text) <= maximum:
+        return text
+    boundary = text.rfind(" ", maximum // 2, maximum)
+    end = boundary if boundary > 0 else maximum
+    return text[:end].strip()
 
-    rows = []
-    for entry_rowid, entry_id in output.execute(
-        "SELECT id, entry_id FROM dict_entries WHERE source_slug = 'ids_vro'"
+
+def _passage_id(language: str, text: str) -> str:
+    piece = _first_chunk(text)
+    return hashlib.sha256((CHUNK_VERSION + "\0" + language + "\0" + piece).encode("utf-8")).hexdigest()
+
+
+def _allowed_sources(edition: str) -> dict[str, dict]:
+    all_sources = json.loads(SOURCES_FILE.read_text(encoding="utf-8"))
+    if edition == "research":
+        return all_sources
+    if edition == "open":
+        return {slug: cfg for slug, cfg in all_sources.items() if cfg.get("license") in OPEN_LICENSES}
+    raise ValueError(f"Unknown edition: {edition}")
+
+
+def _connect_pg(vro_corpora_root: Path):
+    sys.path.insert(0, str(vro_corpora_root))
+    from scripts.embeddings.store import connect
+    return connect()
+
+
+def _fetch_large_vectors(pg, passage_ids: set[str], np_mod) -> dict[str, str]:
+    """Batch primary-key lookup of 2048D voyage-4-large vectors -> 512D L2-normalized JSON."""
+    if not passage_ids:
+        return {}
+    pids = list(passage_ids)
+    out: dict[str, str] = {}
+    t0 = time.time()
+    for start in range(0, len(pids), 5000):
+        batch = pids[start : start + 5000]
+        rows = pg.execute(
+            """
+            SELECT passage_id, embedding::text
+            FROM embeddings.vectors
+            WHERE model = 'large' AND passage_id = ANY(%s)
+            """,
+            (batch,),
+        ).fetchall()
+        for pid, vec_txt in rows:
+            arr = np_mod.fromstring(vec_txt.strip("[]"), sep=",", dtype=np_mod.float32)[:VEC_DIM]
+            norm = float(np_mod.linalg.norm(arr))
+            if norm > 1e-12:
+                arr = arr / norm
+            out[pid] = "[" + ",".join(f"{float(x):.5f}" for x in arr) + "]"
+    print(f"  [pg-vecs] fetched {len(out):,} / {len(pids):,} voyage-4-large vectors in {time.time() - t0:.1f}s", flush=True)
+    return out
+
+
+def cmd_export(args: argparse.Namespace) -> None:
+    import numpy as np
+
+    t0 = time.time()
+    allowed = _allowed_sources(args.edition)
+    allowed_corpus = sorted(s for s, c in allowed.items() if c["kind"] == "corpus")
+    allowed_dict = sorted(s for s, c in allowed.items() if c["kind"] == "dictionary")
+    print(f"=== Exporting edition={args.edition} from vro-corpora Postgres ===", flush=True)
+    print(f"  Approved corpus sources ({len(allowed_corpus)}): {allowed_corpus}", flush=True)
+    print(f"  Approved dict sources   ({len(allowed_dict)}): {allowed_dict}", flush=True)
+
+    out_path = Path(args.out).resolve()
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    if out_path.exists():
+        out_path.unlink()
+    stage_path = out_path.with_suffix(".vecs.sqlite")
+    if stage_path.exists():
+        stage_path.unlink()
+
+    con = sqlite3.connect(str(out_path))
+    con.execute("PRAGMA journal_mode=OFF")
+    con.execute("PRAGMA synchronous=OFF")
+    con.executescript(SCHEMA_SQL)
+
+    pg = _connect_pg(Path(args.vro_corpora))
+
+    # 1. Corpus documents & sentence units
+    doc_meta: dict[str, tuple[str, str | None, str | None, str]] = {}
+    for lang, doc_id, row_json in pg.execute(
+        """
+        SELECT lang, doc_id, row_json
+        FROM corpus.current_documents
+        WHERE lang = ANY(%s)
+          AND COALESCE(row_json::jsonb->>'source_slug', split_part(doc_id, ':', 1)) = ANY(%s)
+        """,
+        (list(SOUTH_ESTONIAN_LANGS), allowed_corpus),
     ).fetchall():
-        fields = entry_id.split(":")
-        if len(fields) == 4:
-            for term in sorted(terms.get(tuple(fields[2:]), ())):
-                evidence = json.dumps([{"url": "https://ids.clld.org/contributions/127",
-                                        "license": "CC-BY-4.0"}])
-                rows.append((entry_rowid, term, _norm_gloss(term), evidence))
-    output.executemany(
-        "INSERT INTO dict_definitions (entry_rowid, lang, target_lang, definition_text, norm_def, source_evidence)"
-        " VALUES (?, 'vro', 'et', ?, ?, ?)", rows,
-    )
-    print(f"Added {len(rows)} standard Estonian IDS glosses by concept ID")
+        meta = json.loads(row_json) if isinstance(row_json, str) else (row_json or {})
+        slug = meta.get("source_slug") or doc_id.split(":")[0]
+        title = meta.get("title")
+        author = meta.get("author")
+        url = meta.get("url") or meta.get("source_url") or allowed[slug]["url"]
+        doc_meta[doc_id] = (slug, title, author, url)
 
+    corpus_rows = pg.execute(
+        """
+        SELECT unit_id, lang, unit_level, doc_id, idx,
+               COALESCE(row_json::jsonb->>'source_slug', split_part(doc_id, ':', 1)) AS source_slug,
+               text
+        FROM corpus.current_units
+        WHERE lang = ANY(%s)
+          AND unit_level = 'sentence'
+          AND text IS NOT NULL AND btrim(text) <> ''
+          AND COALESCE(row_json::jsonb->>'source_slug', split_part(doc_id, ':', 1)) = ANY(%s)
+        ORDER BY lang, doc_id, idx, unit_id
+        """,
+        (list(SOUTH_ESTONIAN_LANGS), allowed_corpus),
+    ).fetchall()
 
-def import_mulk_muigas(output, path):
-    """Import the cleaned Public Domain Mulk muigas stories, replacing older OCR rows."""
-    policy = SOURCES["mulk_muigas"]
-    next_id = output.execute("SELECT coalesce(max(id), 0) FROM corpus_units").fetchone()[0]
-    units = []
-    docs = []
-    with path.open(encoding="utf-8") as stream:
-        for line in stream:
-            row = json.loads(line)
-            stable_id = row["stable_id"]
-            doc_id = f"mulk_muigas:{stable_id}"
-            title = (row.get("title") or "").strip() or policy["title"]
-            paragraphs = [p.strip() for p in (row.get("text") or "").splitlines() if p.strip()]
-            if not paragraphs:
+    used_docs: set[str] = set()
+    unit_id_to_rowid: dict[str, int] = {}
+    unit_pids: list[tuple[int, str]] = []
+    source_langs: dict[str, set[str]] = defaultdict(set)
+    source_unit_counts: Counter[str] = Counter()
+    wf_counts: Counter[tuple[str, str]] = Counter()
+
+    with con:
+        for rowid, (unit_id, lang, unit_level, doc_id, idx, slug, text) in enumerate(corpus_rows, start=1):
+            if slug not in allowed:
                 continue
-            docs.append((doc_id, title, policy["credit"], policy["url"]))
-            for idx, para in enumerate(paragraphs):
-                next_id += 1
-                digest = hashlib.sha1(f"{doc_id}:{idx}:{para}".encode("utf-8")).hexdigest()[:16]
-                units.append((next_id, f"{doc_id}:p:{idx}:{digest}", doc_id, idx, para))
-    output.executemany(
-        "INSERT INTO corpus_units (id, unit_id, lang, unit_level, doc_id, unit_idx, source_slug, "
-        "text, lid_lang, lid_conf) VALUES (?, ?, 'mulgi', 'paragraph', ?, ?, 'mulk_muigas', ?, 'mulgi', 0)",
-        units,
-    )
-    output.executemany(
-        "INSERT INTO corpus_documents (doc_id, title, author, source_url) VALUES (?, ?, ?, ?) "
-        "ON CONFLICT(doc_id) DO UPDATE SET title=excluded.title, author=excluded.author, source_url=excluded.source_url",
-        docs,
-    )
-    print(f"Imported {len(units)} mulk_muigas units across {len(docs)} stories from {path.name}")
+            used_docs.add(doc_id)
+            if doc_id not in doc_meta:
+                doc_meta[doc_id] = (slug, None, None, allowed[slug]["url"])
+            con.execute(
+                """
+                INSERT INTO corpus_units (id, unit_id, lang, unit_level, doc_id, unit_idx, source_slug, text, lid_lang, lid_conf)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (rowid, unit_id, lang, unit_level, doc_id, idx or 0, slug, text, lang, 100),
+            )
+            unit_id_to_rowid[unit_id] = rowid
+            unit_pids.append((rowid, _passage_id(lang, text)))
+            source_langs[slug].add(lang)
+            source_unit_counts[slug] += 1
+            for tok in tokenize(text):
+                wf_counts[(lang, tok.lower())] += 1
 
-
-def document_credits(output, wiki_paths, metadata_paths):
-    docs = dict(output.execute("SELECT DISTINCT doc_id,source_slug FROM corpus_units").fetchall())
-    wiki_list = list(wiki_documents(wiki_paths))
-    credits = {key: credit for key, credit in wiki_list if key in docs}
-    missing_wiki = [key for key, slug in docs.items() if slug == "fiu_vrowiki" and key not in credits]
-    if missing_wiki:
-        by_title = {credit[0]: credit for _, credit in wiki_list if credit[0]}
-        for key in missing_wiki:
-            row = output.execute(
-                "SELECT text FROM corpus_units WHERE doc_id=? ORDER BY unit_idx LIMIT 1", (key,)
-            ).fetchone()
-            if row and row[0]:
-                lead = row[0].strip().split()[0]
-                if lead in by_title:
-                    credits[key] = by_title[lead]
-    for path in metadata_paths:
-        with path.open(encoding="utf-8") as stream:
-            for line in stream:
-                row = json.loads(line)
-                key = row.get("doc_id") or f"{row.get('source_slug')}:{row.get('stable_id')}"
-                if key in docs and docs[key] != "fiu_vrowiki":
-                    credits[key] = (row.get("title"), row.get("author"), SOURCES[docs[key]]["url"])
-    missing = sum(slug == "fiu_vrowiki" and key not in credits for key, slug in docs.items())
-    if missing:
-        raise ValueError(f"{missing} Wikipedia documents have no page attribution. Supply the source dump(s).")
-    output.executemany(
-        "INSERT INTO corpus_documents VALUES (?, ?, ?, ?)",
-        [(key, *credits.get(key, (None, None, SOURCES[slug]["url"]))) for key, slug in docs.items()],
-    )
-
-
-def rebuild_cognates(output):
-    output.execute("""
-        INSERT INTO dict_cognates (concept_key, concept_lang, lang, entry_rowid, headword, pos, definition_text)
-        WITH candidates AS (
-            SELECT d.norm_def, d.target_lang, e.lang, e.id, e.headword, e.pos, d.definition_text,
-                   row_number() OVER (
-                     PARTITION BY d.norm_def, d.target_lang, e.lang, e.headword ORDER BY e.id
-                   ) AS duplicate
-            FROM dict_definitions d JOIN dict_entries e ON e.id = d.entry_rowid
-            WHERE e.source_slug <> 'fiu_vrowiki_dictionary' AND d.target_lang IN ('et', 'en')
-              AND length(d.norm_def) BETWEEN 2 AND 45 AND length(e.headword) BETWEEN 1 AND 35
-        ), shared AS (
-            SELECT norm_def, target_lang FROM candidates GROUP BY norm_def, target_lang
-            HAVING count(DISTINCT lang) > 1
-        ), ranked AS (
-            SELECT c.*, row_number() OVER (
-                PARTITION BY norm_def, target_lang, lang ORDER BY length(headword), headword, id
-            ) AS rank
-            FROM candidates c JOIN shared USING (norm_def, target_lang)
-            WHERE duplicate = 1
+        con.executemany(
+            "INSERT INTO corpus_documents (doc_id, title, author, source_url) VALUES (?, ?, ?, ?)",
+            [(d, doc_meta[d][1], doc_meta[d][2], doc_meta[d][3]) for d in sorted(used_docs)],
         )
-        SELECT norm_def, target_lang, lang, id, headword, pos, definition_text FROM ranked WHERE rank <= 3
-    """)
+    print(f"[corpus] exported {len(unit_id_to_rowid):,} sentence units across {len(used_docs):,} docs ({time.time()-t0:.1f}s)", flush=True)
+
+    # 2. Human parallel translations for exported corpus units
+    tr_rows = pg.execute(
+        """
+        SELECT unit_id, lang, target_lang, text, engine
+        FROM translations.active_translations
+        WHERE origin = 'human'
+          AND lang = ANY(%s)
+          AND text IS NOT NULL AND btrim(text) <> ''
+        """,
+        (list(SOUTH_ESTONIAN_LANGS),),
+    ).fetchall()
+
+    tr_pids: list[tuple[int, str]] = []
+    source_tr_counts: Counter[str] = Counter()
+    tr_id = 0
+    with con:
+        for unit_id, lang, target_lang, tr_text, engine in tr_rows:
+            u_rowid = unit_id_to_rowid.get(unit_id)
+            if u_rowid is None:
+                continue
+            tr_id += 1
+            con.execute(
+                """
+                INSERT INTO corpus_translations (id, unit_rowid, lang, target_lang, translated_text, origin, engine, reliability)
+                VALUES (?, ?, ?, ?, ?, 'human', ?, 100)
+                """,
+                (tr_id, u_rowid, lang, target_lang, tr_text, engine or "human"),
+            )
+            tr_pids.append((tr_id, _passage_id(target_lang, tr_text)))
+            slug = doc_meta.get(unit_id.split(":s:")[0], (unit_id.split(":")[0],))[0]
+            source_tr_counts[slug] += 1
+    print(f"[translations] exported {tr_id:,} human parallel pairs ({time.time()-t0:.1f}s)", flush=True)
+
+    # 3. Unified dictionary (entries, definitions, examples, inflections, inflection_types)
+    dict_entries = pg.execute(
+        """
+        SELECT entry_id, lang, headword, lookup_key, homonym, pos, inflection_type,
+               variants, localities, cross_references, notes, source_slug, source_url, raw_entry
+        FROM unified_dictionary.entries
+        WHERE source_slug = ANY(%s)
+        ORDER BY lang, lookup_key, entry_id
+        """,
+        (allowed_dict,),
+    ).fetchall()
+
+    entry_id_to_rowid: dict[str, int] = {}
+    entry_headword: dict[int, tuple[str, str, str | None]] = {}
+    source_dict_counts: Counter[str] = Counter()
+
+    def _as_text(val) -> str | None:
+        if val is None:
+            return None
+        if isinstance(val, str):
+            return val
+        return json.dumps(val, ensure_ascii=False)
+
+    with con:
+        for rowid, row in enumerate(dict_entries, start=1):
+            (entry_id, lang, headword, lookup_key, homonym, pos, infl_type,
+             variants, localities, cross_refs, notes, slug, src_url, raw_entry) = row
+            con.execute(
+                """
+                INSERT INTO dict_entries
+                (id, entry_id, lang, headword, lookup_key, homonym, pos, inflection_type,
+                 variants, localities, cross_references, notes, source_slug, source_url, raw_entry)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (rowid, entry_id, lang, headword, lookup_key or normalize_db_text(headword),
+                 homonym, pos, infl_type, _as_text(variants), _as_text(localities),
+                 _as_text(cross_refs), _as_text(notes), slug, src_url or allowed[slug]["url"], _as_text(raw_entry)),
+            )
+            entry_id_to_rowid[entry_id] = rowid
+            entry_headword[rowid] = (lang, headword, pos)
+            source_langs[slug].add(lang)
+            source_dict_counts[slug] += 1
+
+        # Definitions
+        def_rows = pg.execute(
+            """
+            SELECT d.entry_id, d.lang, d.target_lang, d.definition_text, d.sense,
+                   d.meaning_passage_id, d.source_evidence
+            FROM unified_dictionary.definitions d
+            JOIN unified_dictionary.entries e ON e.entry_id = d.entry_id
+            WHERE e.source_slug = ANY(%s)
+              AND d.definition_text IS NOT NULL AND btrim(d.definition_text) <> ''
+            """,
+            (allowed_dict,),
+        ).fetchall()
+
+        def_pids: list[tuple[int, str]] = []
+        concept_buckets: dict[tuple[str, str], list[tuple[str, int, str, str | None, str]]] = defaultdict(list)
+        fts_defs_by_entry: dict[int, list[str]] = defaultdict(list)
+
+        for def_id, (entry_id, lang, target_lang, def_text, sense, m_pid, src_ev) in enumerate(def_rows, start=1):
+            e_rowid = entry_id_to_rowid.get(entry_id)
+            if e_rowid is None:
+                continue
+            norm_d = normalize_db_text(def_text)
+            con.execute(
+                """
+                INSERT INTO dict_definitions
+                (id, entry_rowid, lang, target_lang, definition_text, norm_def, sense, source_evidence)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (def_id, e_rowid, lang, target_lang, def_text, norm_d, sense, _as_text(src_ev)),
+            )
+            pid = m_pid or _passage_id(target_lang, def_text)
+            def_pids.append((def_id, pid))
+            fts_defs_by_entry[e_rowid].append(def_text)
+            if norm_d and target_lang in ("et", "en"):
+                e_lang, e_hw, e_pos = entry_headword[e_rowid]
+                concept_buckets[(norm_d, target_lang)].append((e_lang, e_rowid, e_hw, e_pos, def_text))
+
+        # Examples
+        ex_rows = pg.execute(
+            """
+            SELECT ex.entry_id, ex.lang, ex.source_text, ex.target_text, ex.target_lang, ex.locality
+            FROM unified_dictionary.examples ex
+            JOIN unified_dictionary.entries e ON e.entry_id = ex.entry_id
+            WHERE e.source_slug = ANY(%s) AND ex.source_text IS NOT NULL
+            """,
+            (allowed_dict,),
+        ).fetchall()
+        con.executemany(
+            "INSERT INTO dict_examples (entry_rowid, lang, source_text, target_text, target_lang, locality) VALUES (?, ?, ?, ?, ?, ?)",
+            [(entry_id_to_rowid[eid], lang, st, tt, tl, loc) for eid, lang, st, tt, tl, loc in ex_rows if eid in entry_id_to_rowid],
+        )
+
+        # Inflections
+        infl_rows = pg.execute(
+            """
+            SELECT i.entry_id, i.lang, i.form, i.lookup_key, i.grammatical_tag, i.raw_text
+            FROM unified_dictionary.inflections i
+            JOIN unified_dictionary.entries e ON e.entry_id = i.entry_id
+            WHERE e.source_slug = ANY(%s) AND i.form IS NOT NULL
+            """,
+            (allowed_dict,),
+        ).fetchall()
+        con.executemany(
+            "INSERT INTO dict_inflections (entry_rowid, lang, form, lookup_key, grammatical_tag, raw_text) VALUES (?, ?, ?, ?, ?, ?)",
+            [(entry_id_to_rowid[eid], lang, form, lk or normalize_db_text(form), tag, raw)
+             for eid, lang, form, lk, tag, raw in infl_rows if eid in entry_id_to_rowid],
+        )
+
+        # Cognates (shared concept across >= 2 varieties)
+        cog_rows = []
+        for (ckey, clang), items in concept_buckets.items():
+            if len({it[0] for it in items}) >= 2:
+                for e_lang, e_rowid, e_hw, e_pos, dtxt in items:
+                    cog_rows.append((ckey, clang, e_lang, e_rowid, e_hw, e_pos, dtxt))
+        con.executemany(
+            "INSERT INTO dict_cognates (concept_key, concept_lang, lang, entry_rowid, headword, pos, definition_text) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            cog_rows,
+        )
+
+        # dict_fts
+        con.executemany(
+            "INSERT INTO dict_fts (headword, definition_text, lang, entry_rowid) VALUES (?, ?, ?, ?)",
+            [(hw, " ; ".join(fts_defs_by_entry.get(rid, ())), lang, rid)
+             for rid, (lang, hw, _) in entry_headword.items()],
+        )
+
+        # word_frequencies
+        wf_rows = [
+            (lang, key, w, cnt)
+            for (lang, w), cnt in sorted(wf_counts.items())
+            if (key := normalize_db_text(w))
+        ]
+        con.executemany(
+            "INSERT INTO word_frequencies (lang, lookup_key, form, freq) VALUES (?, ?, ?, ?)",
+            wf_rows,
+        )
+
+        # sources table
+        for slug, cfg in allowed.items():
+            uc = source_unit_counts.get(slug, 0)
+            tc = source_tr_counts.get(slug, 0)
+            dc = source_dict_counts.get(slug, 0)
+            if uc == 0 and tc == 0 and dc == 0:
+                continue
+            con.execute(
+                """
+                INSERT INTO sources (source_slug, langs, unit_count, translation_count, dict_entry_count, sample_title, sample_url, license)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (slug, json.dumps(sorted(source_langs[slug])), uc, tc, dc, cfg["title"], cfg["url"], cfg["license"]),
+            )
+
+        # Rebuild FTS5 external-content indexes
+        con.execute("INSERT INTO corpus_fts(corpus_fts) VALUES ('rebuild')")
+        con.execute("INSERT INTO corpus_translations_fts(corpus_translations_fts) VALUES ('rebuild')")
+        con.execute(f"PRAGMA application_id = {APPLICATION_ID}")
+
+    con.close()
+    print(f"[dict] exported {len(entry_id_to_rowid):,} entries, {len(def_pids):,} defs, {len(cog_rows):,} cognates ({time.time()-t0:.1f}s)", flush=True)
+
+    # 4. Fetch 100% pure voyage-4-large vectors from Postgres by passage_id PK
+    all_pids = {pid for _, pid in unit_pids} | {pid for _, pid in tr_pids} | {pid for _, pid in def_pids}
+    vec_map = _fetch_large_vectors(pg, all_pids, np)
+    pg.close()
+
+    scon = sqlite3.connect(str(stage_path))
+    scon.execute("PRAGMA journal_mode=OFF")
+    scon.execute("PRAGMA synchronous=OFF")
+    scon.execute("CREATE TABLE vecs (tbl TEXT NOT NULL, row_id INTEGER NOT NULL, vec_json TEXT NOT NULL)")
+    for tbl, pairs in (("corpus_units", unit_pids), ("corpus_translations", tr_pids), ("dict_definitions", def_pids)):
+        matched = [(tbl, rid, vec_map[pid]) for rid, pid in pairs if pid in vec_map]
+        scon.executemany("INSERT INTO vecs VALUES (?, ?, ?)", matched)
+        pct = (len(matched) / len(pairs) * 100) if pairs else 100.0
+        print(f"  [vecs] {tbl:20s}: {len(matched):7,} / {len(pairs):7,} ({pct:.2f}%) matched voyage-4-large", flush=True)
+    scon.execute("CREATE INDEX idx_v ON vecs(tbl)")
+    scon.commit()
+    scon.close()
+
+    verify_public_data(out_path)
+    print(f"Export verified OK: {out_path} ({out_path.stat().st_size / 1e6:.1f} MB) + {stage_path.name}", flush=True)
 
 
-def build(source_path, output_path, wiki_paths, metadata_paths, publisher_parallel, estonian_ids,
-          smugri_root=None, website_corpus_root=None, mulk_muigas_jsonl=None):
-    with closing(sqlite3.connect(source_path.resolve().as_uri() + "?mode=ro", uri=True)) as source:
-        # All reads and coverage counts see the same source snapshot.
-        source.execute("BEGIN")
-        with closing(libsql.connect(str(output_path))) as output:
-            output.executescript((ROOT / "scripts/public_data_schema.sql").read_text())
-            for slug, policy in SOURCES.items():
-                if policy.get("provider_import") or policy.get("website_scrape"):
-                    continue
-                if slug == "mulk_muigas" and mulk_muigas_jsonl:
-                    continue
-                if policy["kind"] == "corpus":
-                    copy_rows(source, output, "corpus_units", "source_slug = ?", (slug,))
-                    if engine := policy.get("translation_engine"):
-                        copy_rows(source, output, "corpus_translations",
-                                  "origin = 'human' AND target_lang = 'et' AND engine = ? "
-                                  "AND unit_rowid IN (SELECT id FROM corpus_units WHERE source_slug = ?)",
-                                  (engine, slug))
-                        if publisher_parallel:
-                            import_publisher_parallel(output, publisher_parallel)
-                else:
-                    copy_rows(source, output, "dict_entries", "source_slug = ?", (slug,))
-                    copy_rows(source, output, "dict_inflection_types", "source_slug = ?", (slug,))
-                    for table in ("dict_definitions", "dict_inflections", "dict_examples"):
-                        copy_rows(source, output, table,
-                                  "entry_rowid IN (SELECT id FROM dict_entries WHERE source_slug = ?)", (slug,))
-                    output.execute("UPDATE dict_entries SET source_url = ? "
-                                   "WHERE source_slug = ? AND coalesce(source_url, '') = ''", (policy["url"], slug))
+def cmd_finalize(args: argparse.Namespace) -> None:
+    import libsql
 
-            if estonian_ids:
-                import_estonian_ids(output, estonian_ids)
-            document_credits(output, wiki_paths, metadata_paths)
-            if mulk_muigas_jsonl:
-                import_mulk_muigas(output, mulk_muigas_jsonl)
-            if smugri_root:
-                print("smugri4", json.dumps(import_smugri4(output, smugri_root)))
-            website_pages = website_page_credits(website_corpus_root, source) if website_corpus_root else {}
-            if website_corpus_root:
-                print("website scrapes", json.dumps(import_website_scrapes(source, output, website_pages)))
+    db_path = Path(args.db).resolve()
+    stage_path = db_path.with_suffix(".vecs.sqlite")
+    assert stage_path.exists(), f"Missing staged vectors: {stage_path}"
 
-            for slug, policy in SOURCES.items():
-                if policy.get("website_scrape"):
-                    continue
-                langs = set()
-                counts = []
-                for table, from_sql in (
-                    ("corpus_units", "corpus_units WHERE source_slug = ?"),
-                    ("corpus_translations", "corpus_translations t JOIN corpus_units u ON t.unit_rowid = u.id WHERE u.source_slug = ?"),
-                    ("dict_entries", "dict_entries WHERE source_slug = ?"),
-                ):
-                    lang_column = "t.lang" if table == "corpus_translations" else "lang"
-                    rows = output.execute(f"SELECT {lang_column},count(*) FROM {from_sql} GROUP BY {lang_column}", (slug,)).fetchall()
-                    counts.append(sum(count for _, count in rows))
-                    langs.update(lang for lang, _ in rows)
-                if langs:
-                    output.execute("INSERT INTO sources VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                                   (slug, json.dumps(sorted(langs)), *counts, policy["title"], policy["url"], policy["license"]))
+    t0 = time.time()
+    scon = sqlite3.connect(str(stage_path))
+    lcon = libsql.connect(str(db_path))
 
-            rebuild_word_frequencies(output, source, website_pages)
-            rebuild_cognates(output)
-            output.execute("INSERT INTO dict_fts (headword, definition_text, lang, entry_rowid) "
-                           "SELECT e.headword, coalesce(d.definition_text, ''), e.lang, e.id "
-                           "FROM dict_entries e LEFT JOIN dict_definitions d ON d.entry_rowid = e.id")
-            for fts in ("corpus_fts", "corpus_translations_fts"):
-                output.execute(f"INSERT INTO {fts}({fts}) VALUES ('rebuild')")
-            for table, (column, index) in VECTOR_COLUMNS.items():
-                output.execute(f"CREATE INDEX {index} ON {table}(libsql_vector_idx("
-                               f"{column}, 'metric=cosine', 'compress_neighbors=float1bit', 'max_neighbors=20'))")
-            output.execute(f"PRAGMA application_id = {APPLICATION_ID}")
-            output.commit()
-            if output.execute("PRAGMA integrity_check").fetchall() != [("ok",)]:
-                raise ValueError("Public database integrity check failed")
-            for table, lang_column in UNIT_COUNTS.items():
-                sql = f"SELECT {lang_column}, count(*) FROM {table} GROUP BY {lang_column}"
-                print(table, json.dumps({"source": dict(source.execute(sql)),
-                                         "public": dict(output.execute(sql).fetchall())}))
-            print("sources", output.execute("SELECT source_slug,unit_count,translation_count,dict_entry_count FROM sources").fetchall())
+    for tbl, pk, vec_col, idx in VEC_TABLES:
+        cur = scon.execute("SELECT row_id, vec_json FROM vecs WHERE tbl = ?", (tbl,))
+        applied = 0
+        while True:
+            batch = cur.fetchmany(5000)
+            if not batch:
+                break
+            lcon.executemany(f"UPDATE {tbl} SET {vec_col} = vector8(?) WHERE {pk} = ?", [(v, rid) for rid, v in batch])
+            lcon.commit()
+            applied += len(batch)
+        print(f"[finalize] {db_path.name} {tbl:20s}: applied {applied:,} vectors ({time.time()-t0:.1f}s)", flush=True)
+
+    for tbl, _, vec_col, idx in VEC_TABLES:
+        lcon.execute(f"DROP INDEX IF EXISTS {idx}")
+        lcon.execute(f"CREATE INDEX {idx} ON {tbl} (libsql_vector_idx({vec_col}, 'type=diskann', 'metric=cosine'))")
+        print(f"[finalize] {db_path.name}: built {idx} ({time.time()-t0:.1f}s)", flush=True)
+
+    lcon.execute(f"PRAGMA application_id = {APPLICATION_ID}")
+    lcon.commit()
+    lcon.close()
+    scon.close()
+    stage_path.unlink(missing_ok=True)
+    verify_public_data(db_path)
+    print(f"[finalize] {db_path.name} verified OK ({db_path.stat().st_size / 1e6:.1f} MB)", flush=True)
 
 
-def main():
+def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("source", type=Path, help="Source unified database, opened read-only")
-    parser.add_argument("--wiki-dump", type=Path, action="append", required=True)
-    parser.add_argument("--documents", type=Path, action="append", default=[], help="Source document metadata JSONL")
-    parser.add_argument("--publisher-parallel", type=Path, help="Licensed publisher archive of paired .vro.txt and .et.txt files")
-    parser.add_argument("--estonian-ids", type=Path, help="CC BY 4.0 Estonian IDS wordlist TSV")
-    parser.add_argument("--smugri-root", type=Path, help="Optional pinned TartuNLP Git snapshot for the noncommercial edition")
-    parser.add_argument("--website-corpus-root", type=Path,
-                        help="Include text backed by the corpus workspace's captured HTML pages")
-    parser.add_argument("--mulk-muigas-jsonl", type=Path,
-                        help="Optional cleaned Public Domain Mulk muigas JSONL replacing legacy OCR rows")
-    parser.add_argument("--output", type=Path, default=ROOT / "data/south_estonian_public.db")
-    args = parser.parse_args()
+    sub = parser.add_subparsers(dest="cmd", required=True)
 
-    target = args.output.resolve()
-    if target == args.source.resolve():
-        parser.error("Source and output paths must differ.")
-    target.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=target.parent) as work:
-        staged = Path(work) / target.name
-        build(args.source, staged, args.wiki_dump, args.documents, args.publisher_parallel,
-              args.estonian_ids, args.smugri_root, args.website_corpus_root, args.mulk_muigas_jsonl)
-        verify_public_data(staged)
-        os.replace(staged, target)
+    p_exp = sub.add_parser("export", help="Export SQLite DB + staged voyage-4-large vectors from vro-corpora Postgres")
+    p_exp.add_argument("--edition", choices=("open", "research"), required=True)
+    p_exp.add_argument("--out", required=True)
+    p_exp.add_argument("--vro-corpora", default=str(ROOT.parent / "vro-corpora"))
+
+    p_fin = sub.add_parser("finalize", help="Apply staged voyage-4-large vectors and build libSQL DiskANN indexes")
+    p_fin.add_argument("--db", required=True)
+
+    args = parser.parse_args()
+    if args.cmd == "export":
+        cmd_export(args)
+    else:
+        cmd_finalize(args)
 
 
 if __name__ == "__main__":
