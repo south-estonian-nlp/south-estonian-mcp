@@ -455,11 +455,15 @@ def cmd_finalize(args: argparse.Namespace) -> None:
 
     for tbl, _, vec_col, idx in VEC_TABLES:
         lcon.execute(f"DROP INDEX IF EXISTS {idx}")
-        lcon.execute(f"CREATE INDEX {idx} ON {tbl} (libsql_vector_idx({vec_col}, 'type=diskann', 'metric=cosine'))")
+        lcon.execute(
+            f"CREATE INDEX {idx} ON {tbl} "
+            f"(libsql_vector_idx({vec_col}, 'metric=cosine', 'compress_neighbors=float1bit', 'max_neighbors=20'))"
+        )
         print(f"[finalize] {db_path.name}: built {idx} ({time.time()-t0:.1f}s)", flush=True)
 
     lcon.execute(f"PRAGMA application_id = {APPLICATION_ID}")
     lcon.commit()
+    lcon.execute("VACUUM")
     lcon.close()
     scon.close()
     stage_path.unlink(missing_ok=True)
