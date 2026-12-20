@@ -11,7 +11,7 @@ set -eu
 
 HF_REPO="${VRO_DATA_HF_REPO:-south-estonian-nlp/south-estonian-mcp-data}"
 EDITION="${VRO_DATA_EDITION:-research}"
-HF_REV="${VRO_DATA_REV:-v7}"
+HF_REV="${VRO_DATA_REV:-v1}"
 ASSET="vro-data.tar.xz"
 URL="https://huggingface.co/datasets/$HF_REPO/resolve/$HF_REV/$EDITION/$ASSET"
 

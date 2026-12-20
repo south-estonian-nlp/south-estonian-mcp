@@ -191,6 +191,7 @@ class SouthEstonianWordNet:
             "lang": lang,
             "total": len(senses),
             "truncated": len(senses) > limit,
+            "warning": "Experimental resource (LE-WordNet): may contain sense-mapping or lemma mistakes; verify important forms with lookup_words or search_corpus.",
             "senses": senses[:limit],
         }
 
@@ -232,5 +233,6 @@ class SouthEstonianWordNet:
         return {
             "synset": self._format_synset(rec),
             "lang": lang,
+            "warning": "Experimental resource (LE-WordNet): may contain sense-mapping or relation mistakes; verify important forms with lookup_words or search_corpus.",
             "relations": grouped,
         }
