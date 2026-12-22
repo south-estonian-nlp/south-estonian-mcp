@@ -4,9 +4,9 @@
 #
 # Editions (`VRO_DATA_EDITION`):
 #   research (default) - Full non-commercial & research bundle (SMUGRI-4 CC BY-NC-SA 4.0
-#                        + captured website/blog text + LE-WordNet v0.2.0 + full vectors).
-#   open               - Strictly openly licensed bundle (CC BY-SA 4.0 / CC BY 4.0 / PD
-#                        + LE-WordNet v0.2.0 + full vectors; no NC or website scrapes).
+#                        + captured website/blog text + LE-WordNet v0.1.0 + full vectors).
+#   open               - Licensed bundle without website scrapes. Also noncommercial:
+#                        it includes SMUGRI-4 under CC BY-NC-SA 4.0.
 set -eu
 
 HF_REPO="${VRO_DATA_HF_REPO:-south-estonian-nlp/south-estonian-mcp-data}"
