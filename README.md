@@ -41,7 +41,7 @@ Low-resource Finnic languages — **Võro, Seto, Mulgi, Tartu**, and the histori
 
 <div align="center">
 
-| **7** | **69,289** | **362,437** | **47,178** | **274,597** | **25+** |
+| **7** | **87,199** | **362,437** | **78,303** | **271,444** | **25+** |
 | :---: | :---: | :---: | :---: | :---: | :---: |
 | South Estonian<br />Varieties | Dictionary<br />Entries | Attested Corpus<br />Sentences | Human Parallel<br />Pairs | LE-WordNet<br />Senses | Read-Only<br />MCP Tools |
 
@@ -84,14 +84,14 @@ Once connected, your assistant automatically chains the right linguistic tools i
 
 ## Quick Start
 
-Requires **Python 3.11+**. The base install works **100% offline** with no API keys or GPU — giving you instant full-text search across 69k dictionary entries, 362k attested sentences, 47k human parallel pairs, **LE-WordNet v0.2.0** (274k senses across 75k synsets), 76 grammar guides, and language-specific Estonian leakage rules.
+Requires **Python 3.11+**. The base install works **100% offline** with no API keys or GPU — giving you instant full-text search across 87k dictionary entries, 362k attested sentences, 78k human parallel pairs, **LE-WordNet v0.1.0** (271k senses for 70k concepts), 76 grammar guides, and language-specific Estonian leakage rules.
 
 ```sh
 git clone https://github.com/south-estonian-nlp/south-estonian-mcp.git
 cd south-estonian-mcp
 make install
 make data                       # default: research edition from Hugging Face
-# VRO_DATA_EDITION=open make data  # strictly openly licensed edition only
+# VRO_DATA_EDITION=open make data  # licensed sources only, no website text (noncommercial)
 .venv/bin/south-estonian-mcp-check
 ```
 
@@ -140,13 +140,13 @@ Coverage in the `v1` Hugging Face release (`south-estonian-nlp/south-estonian-mc
 
 | Variety | Code | Dictionary &amp; WordNet | Attested Corpus | Parallel Pairs | Grammar &amp; Leakage Rules | GiellaLT v3.2 *(optional)* |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Võro** | `vro` | ✅ Yes (144k WN senses) | ✅ Yes | ✅ Yes | ✅ Full guides + rules | ✅ Analyser, generator, speller, hyphenator |
-| **Seto** | `seto` | ✅ Yes (58k WN senses) | ✅ Yes | ✅ Yes | ✅ Full guides + rules | ✅ Analyser, generator, speller |
-| **Mulgi** | `mulgi` | ✅ Yes (57k WN senses) | ✅ Yes | ✅ Yes | ✅ Full guides + rules | ✅ Analyser, generator, speller |
-| **Tartu** | `tartu` | ✅ Yes (12.7k WN senses) | 📊 Word frequencies | — | ✅ Full guides + rules | — |
-| **Leivu** | `leivu` | ✅ Yes (487 WN senses) | 📊 Word frequencies | — | ✅ Full guides + rules | — |
-| **Lutsi** | `lutsi` | ✅ Yes (1.6k WN senses) | 📊 Word frequencies | — | ✅ Full guides + rules | — |
-| **Kraasna** | `kraasna` | ✅ Yes (363 WN senses) | 📊 Word frequencies | — | ✅ Full guides + rules | — |
+| **Võro** | `vro` | ✅ Yes (148k WN senses) | ✅ Yes | ✅ Yes | ✅ Full guides + rules | ✅ Analyser, generator, speller, hyphenator |
+| **Seto** | `seto` | ✅ Yes (53k WN senses) | ✅ Yes | ✅ Yes | ✅ Full guides + rules | ✅ Analyser, generator, speller |
+| **Mulgi** | `mulgi` | ✅ Yes (49k WN senses) | ✅ Yes | ✅ Yes | ✅ Full guides + rules | ✅ Analyser, generator, speller |
+| **Tartu** | `tartu` | ✅ Yes (17.7k WN senses) | 📊 Word frequencies | — | ✅ Full guides + rules | — |
+| **Leivu** | `leivu` | ✅ Yes (971 WN senses) | — | — | ✅ Full guides + rules | — |
+| **Lutsi** | `lutsi` | ✅ Yes (1.8k WN senses) | — | — | ✅ Full guides + rules | — |
+| **Kraasna** | `kraasna` | ✅ Yes (39 WN senses) | — | — | ✅ Full guides + rules | — |
 
 ---
 
@@ -243,14 +243,14 @@ See [DEPLOY.md](DEPLOY.md) for Modal volume hydration, secret management, and da
 
 ## Datasets & Licensing
 
-Two `v1` dataset editions are hosted on Hugging Face ([`south-estonian-nlp/south-estonian-mcp-data`](https://huggingface.co/datasets/south-estonian-nlp/south-estonian-mcp-data)) so you can choose between **strictly openly licensed** material and the broader **non-commercial &amp; research** bundle. Every row is exported directly from `vro-corpora` with 100% `voyage-4-large` vector coverage.
+Two `v1` dataset editions are hosted on Hugging Face ([`south-estonian-nlp/south-estonian-mcp-data`](https://huggingface.co/datasets/south-estonian-nlp/south-estonian-mcp-data)). **Both are for noncommercial use**, because they include SMUGRI-4 material under CC BY-NC-SA 4.0. `research` also includes text captured from websites, which keeps its own source terms. Every corpus text, translation and definition has a vector for semantic search.
 
 | Component | Edition / Tag | Scope &amp; Terms | Notes |
 | :--- | :---: | :---: | :--- |
 | **Project Code** | `v0.2.0` | **MIT** | Python server, scripts, docs, tests, Modal app ([LICENSE](LICENSE)) |
-| **Openly Licensed Dataset** | `v1` / `open` | **Openly Licensed** *(CC BY-SA 4.0 / CC BY-SA 3.0 / CC BY 4.0 / Public Domain)* | 16,425 dict entries, 87,233 sentences (incl. cleaned 77-story PD *Mulk muigas*), 100% `voyage-4-large` vectors. Zero NC or scraped website text. Install: `VRO_DATA_EDITION=open make data` |
-| **Non-Commercial &amp; Research Dataset** *(default)* | `v1` / `research` | **Non-Commercial &amp; Research Only** | 69,289 dict entries, 362,437 sentences (incl. SMUGRI-4 `CC BY-NC-SA 4.0`, Uma Leht glyph fixes, cleaned Seto EKI notation, and 24 captured website/blog sources retaining source-level terms), 47,178 human parallel pairs, 100% `voyage-4-large` vectors |
-| **South Estonian WordNet** | `LE-WordNet v0.2.0` | **CC BY 4.0** | Bundled `lewn-public.xml`: 274,597 senses across 75,888 synsets, linked to Estonian Wordnet 2.7.0 &amp; Open English WordNet / CILI |
+| **Open Dataset** | `v1` / `open` | **Noncommercial** *(open licences incl. CC BY-NC-SA 4.0)* | 87,199 dict entries, 354,704 sentences, 77,462 human parallel pairs, `voyage-4-large` vectors. No scraped website text. Install: `VRO_DATA_EDITION=open make data` |
+| **Research Dataset** *(default)* | `v1` / `research` | **Noncommercial research only** | The open dataset plus 24 captured website sources whose reuse terms are unknown: 87,199 dict entries, 362,437 sentences, 78,303 human parallel pairs, `voyage-4-large` vectors |
+| **South Estonian WordNet** | `LE-WordNet v0.1.0` | **CC BY 4.0** *(source dictionaries keep their own terms)* | Bundled `lewn-public.xml`: 271,444 senses for 70,620 concepts, linked to Estonian Wordnet 2.7.0 &amp; Open English WordNet / CILI |
 | **GiellaLT Runtime** | `giella-v3.2` | **GPL-3.0** | Separate optional FST/speller bundle for Võro, Seto, and Mulgi ([GiellaLT](https://giellalt.github.io/)) |
 
 For full source-level attribution, license evidence, and build audits, see:
