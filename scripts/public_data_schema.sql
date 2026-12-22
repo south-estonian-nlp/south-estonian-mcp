@@ -98,8 +98,9 @@ CREATE TABLE corpus_units (
             unit_idx INTEGER NOT NULL,
             source_slug TEXT NOT NULL,
             text TEXT NOT NULL,
-            lid_lang TEXT NOT NULL,
-            lid_conf INTEGER NOT NULL,
+            -- NULL until a classifier prediction is available.
+            lid_lang TEXT,
+            lid_conf INTEGER,
             orig_vec F8_BLOB(512)
         );
 
@@ -149,7 +150,7 @@ CREATE TABLE word_frequencies (
             lemma_et TEXT,
             pos TEXT,
             morph TEXT,
-            example_unit_id TEXT,
+            example_unit_id INTEGER REFERENCES corpus_units(id),
             sources_json TEXT,
             UNIQUE(lang, lookup_key, form)
         );
@@ -178,7 +179,6 @@ CREATE INDEX idx_corpus_units_lang_src ON corpus_units(lang, source_slug);
 
 CREATE INDEX idx_corpus_units_doc_idx ON corpus_units(doc_id, unit_idx);
 
-CREATE INDEX idx_corpus_units_lid ON corpus_units(lang, lid_lang);
 
 CREATE INDEX idx_corpus_tr_unit ON corpus_translations(unit_rowid);
 

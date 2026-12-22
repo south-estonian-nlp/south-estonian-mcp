@@ -1,0 +1,82 @@
+import json
+import sqlite3
+import unittest
+from unittest.mock import patch
+
+from scripts import build_public_data as build
+
+
+class PublicBuildTests(unittest.TestCase):
+    def test_source_scope(self):
+        licensed = build._allowed_sources("open")
+        research = build._allowed_sources("research")
+        self.assertIn("smugri4_vro", licensed)
+        self.assertNotIn("wi_ee", licensed)
+        self.assertIn("wi_ee", research)
+        self.assertTrue(licensed.keys() <= research.keys())
+        self.assertFalse(any(c.get("website_scrape") for c in licensed.values()))
+        with patch.object(build, "SOURCES_FILE") as registry:
+            registry.read_text.return_value = json.dumps({
+                "book": {"kind": "corpus", "license": "unknown"},
+                "archive": {"kind": "corpus", "license": "research-use"},
+            })
+            self.assertEqual(build._allowed_sources("research"), {})
+
+    def test_absent_prediction(self):
+        with sqlite3.connect(":memory:") as con:
+            con.executescript(build.SCHEMA_SQL)
+            con.execute("""INSERT INTO corpus_units
+                (id, unit_id, lang, unit_level, doc_id, unit_idx, source_slug, text)
+                VALUES (1,'u','vro','sentence','d',0,'src','tere')""")
+            self.assertEqual(con.execute("SELECT lid_lang,lid_conf FROM corpus_units").fetchone(),
+                             (None, None))
+
+    def test_finest_units(self):
+        with sqlite3.connect(":memory:") as con:
+            con.execute("CREATE TABLE eligible(unit_id,lang,unit_level,doc_id,idx,source_slug,text)")
+            for i, (doc, level) in enumerate([
+                ("a", "paragraph"), ("a", "sentence"), ("a", "sentence"),
+                ("b", "document"), ("b", "paragraph"), ("c", "document"),
+                ("d", "utterance"), ("d", "paragraph")
+            ]):
+                con.execute("INSERT INTO eligible VALUES (?,'vro',?,?,?,'s','text')",
+                            (i, level, doc, i))
+            self.assertEqual([r[0] for r in con.execute(build.FINEST_UNITS_SQL)], [1,2,4,5,6])
+
+    def test_cached_predictions(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as folder:
+            cache = Path(folder) / "classification.sqlite"
+            with sqlite3.connect(cache) as db:
+                db.executescript("""
+                    CREATE TABLE inputs(input_id,probabilities);
+                    CREATE TABLE windows(unit_id,lang,input_id);
+                    INSERT INTO inputs VALUES(1,'[0.4,0.6]'),(2,'[0.9124,0.0876]');
+                    INSERT INTO windows VALUES('u','seto',2),('u','seto',1),('v','vro',2);
+                """)
+            self.assertEqual(build._cached_predictions(cache, {"u":"seto","v":"seto"}, ["vro","seto"]),
+                             {"u":("vro",912)})
+
+    def test_missing_texts_are_embedded_with_large(self):
+        import sys
+        import tempfile
+        from pathlib import Path
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        large = Mock()
+        large.encode.side_effect = lambda texts: [[3.0] + [0.0] * 2047 for _ in texts]
+        with tempfile.TemporaryDirectory() as folder:
+            db = Path(folder) / "a.db"
+            with sqlite3.connect(db) as con:
+                con.execute("CREATE TABLE corpus_translations(id,translated_text)")
+                con.executemany("INSERT INTO corpus_translations VALUES(?,?)", [(1, "kala"), (2, "maja")])
+            vectors = {"p1": "stored"}
+            with patch.dict(sys.modules, {"scripts.embeddings": SimpleNamespace(),
+                                          "scripts.embeddings.backends": SimpleNamespace(Large=lambda: large)}), \
+                    patch.object(sys, "path", list(sys.path)):
+                build._embed_missing(vectors, db, (("corpus_translations", [(1, "p1"), (2, "p2")]),), folder)
+        large.encode.assert_called_once_with(["maja"])
+        self.assertEqual(vectors["p1"], "stored")
+        values = json.loads(vectors["p2"])
+        self.assertEqual((len(values), values[0]), (build.VEC_DIM, 1.0))

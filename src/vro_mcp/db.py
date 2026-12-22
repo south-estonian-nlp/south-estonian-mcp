@@ -1246,7 +1246,7 @@ class SouthEstonianStore:
         wf_sql += " ORDER BY freq DESC LIMIT 20"
 
         frequencies: list[dict[str, Any]] = []
-        seed_unit_ids: list[str] = []
+        seed_unit_ids: list[int | str] = []
         for wlang, form, freq, lemma_et, pos, morph, ex_uid, srcs_json in conn.execute(wf_sql, tuple(wf_params)).fetchall():
             item: dict[str, Any] = {"lang": wlang, "form": form, "freq": int(freq)}
             if lemma_et:
@@ -1300,10 +1300,12 @@ class SouthEstonianStore:
             examples.append(ex)
 
         if seed_unit_ids:
+            # New builds use the local integer PK. Legacy archives store unit_id strings.
+            column = "id" if isinstance(seed_unit_ids[0], int) else "unit_id"
             ph = ",".join("?" for _ in seed_unit_ids)
             for row in conn.execute(
                 f"SELECT unit_id, lang, unit_level, source_slug, text, lid_lang, lid_conf, doc_id "
-                f"FROM corpus_units WHERE unit_id IN ({ph})",
+                f"FROM corpus_units WHERE {column} IN ({ph})",
                 tuple(seed_unit_ids),
             ).fetchall():
                 add_example(*row)

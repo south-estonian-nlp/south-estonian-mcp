@@ -1,5 +1,18 @@
 # Public data coverage and licenses
 
+## Current builder
+
+The `open` build includes licensed noncommercial collections. The `research` build also accepts registered website captures. Historical release figures below describe older builds.
+
+Within a language, source and document, the builder uses sentences and utterances first. It falls back to paragraphs and finally document text when finer units are absent. Frequencies and vectors use the same selected units. The public word table omits private evidence links. The server resolves integer example_unit_id values against corpus_units.id in the same file and falls back to full-text search. Texts without a stored vector are embedded in batches with voyage-4-large, so every vector comes from the same model. Legacy archives use textual unit_id values.
+
+The default frequency is the count in this edition. The MCP and SDK builders accept an optional local `--reviewed-works` TSV with columns `lang`, `source_slug`, `doc_id`, `work_id` and optionally `copy_id`. Include only works reviewed for independence from each other and the public edition. Use one work ID per owner or publication and one `copy_id` per distinct text, shared by its copies. Never publish this TSV. Copies of one text contribute their maximum per-form count once and distinct texts add up. Without `copy_id`, all documents of a work are treated as copies. Private counts are added only when at least two independent works attest the form. Kraasna, Leivu and Lutsi use explicit public sources only. A pooled-only form has no example pointer. Exact pooled counts can reveal the combined private contribution by subtraction.
+
+LE-WordNet keeps every word that a dictionary has, in all seven varieties. Each sense names its dictionaries in `dc:source` and `NOTICE` credits them. Other words must appear in the public word list, which holds words from released text or from at least two independently owned private works. Estonian definitions copied from dictionaries without cleared terms are left out.
+
+The builder reads `data/analysis/language_id/corpus_runs/latest.json` under the supplied corpus root and selects the highest-confidence matching window per unit and declared language. Unmatched text runs through the local calibrated XLM-R context classifier. Supply `--classification-sqlite` and `--lid-model` to override the paths. The export environment needs NumPy, psycopg, PyTorch and Transformers. Scores use thousandths. Model disagreements are warnings and do not replace the declared language.
+
+
 ## Initial noncommercial edition (data-v3-nc)
 
 This release adds four components from the exact pinned TartuNLP distribution
