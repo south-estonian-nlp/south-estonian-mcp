@@ -152,7 +152,7 @@ def _rank_dict_entry(
     entry: dict[str, Any],
     *,
     gloss_key: str,
-) -> tuple[int, int, int, int, int, int, int, int, int]:
+) -> tuple[int, int, int, int, int, int, int, int, int, int]:
     """Sort key (ascending = better) for ranking hydrated dictionary entries.
 
     Relies on Python's stable sort to preserve original SQL order on ties.
@@ -189,8 +189,11 @@ def _rank_dict_entry(
         + (1 if entry.get("inflections") else 0)
         + (1 if entry.get("variants") else 0)
     )
+    # A word pair from a phrase list must not replace a dictionary article for the same word.
+    is_phrase_pair = 1 if ":phrases-" in str(entry.get("entry_id") or "") else 0
     return (
         tier,
+        is_phrase_pair,
         int(entry.get("source_slug") == WIKIPEDIA_DICTIONARY_SOURCE),
         is_punctuated,
         exact_def_idx,
