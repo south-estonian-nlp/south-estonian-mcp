@@ -1,9 +1,12 @@
 import json
 import sqlite3
+import sys
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
-from scripts import build_public_data as build
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from scripts import build_public_data as build  # noqa: E402
 
 
 class PublicBuildTests(unittest.TestCase):
@@ -45,7 +48,6 @@ class PublicBuildTests(unittest.TestCase):
 
     def test_cached_predictions(self):
         import tempfile
-        from pathlib import Path
         with tempfile.TemporaryDirectory() as folder:
             cache = Path(folder) / "classification.sqlite"
             with sqlite3.connect(cache) as db:
@@ -59,9 +61,7 @@ class PublicBuildTests(unittest.TestCase):
                              {"u":("vro",912)})
 
     def test_missing_texts_are_embedded_with_large(self):
-        import sys
         import tempfile
-        from pathlib import Path
         from types import SimpleNamespace
         from unittest.mock import Mock
         large = Mock()
