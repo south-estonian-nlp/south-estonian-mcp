@@ -6,7 +6,7 @@ and 512D Matryoshka voyage-4-large embeddings come straight from vro-corpora's a
 PostgreSQL releases.
 
 Usage:
-    # Step 1 (in vro-corpora venv with psycopg + numpy):
+    # Step 1 (in build venv with psycopg, numpy, torch and transformers):
     python scripts/build_public_data.py export --edition open --out /path/to/open.db
     python scripts/build_public_data.py export --edition research --out /path/to/research.db
 
@@ -18,7 +18,9 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+from contextlib import closing
 import json
+import math
 import os
 import re
 import sqlite3
@@ -39,6 +41,21 @@ _PALATALIZABLE = frozenset("dlnrstDLNRST")
 _LOOKUP_STRIP_CHARS = frozenset("´ʼ’‘'`·•|")
 
 
+# Seto release v1.7.10 repaired spaces and hyphens in this dictionary's sentences, which
+# gave 31,000 of them new IDs. Their human translations still carry the old ones. Each
+# document is one sentence, so match through the document and require the same letters.
+RENAMED_SETO_SQL = """
+    SELECT u.unit_id, t.lang, t.target_lang, t.text, t.engine
+    FROM translations.active_translations t
+    JOIN corpus.current_sentences u ON u.lang = t.lang AND u.doc_id = t.unit_id || ':doc'
+    WHERE t.lang = 'seto' AND t.origin = 'human'
+      AND t.unit_id LIKE 'smugri4_seto_dictionary:%' AND t.unit_id <> u.unit_id
+      AND regexp_replace(t.source_text, '[[:punct:][:space:]]', '', 'g')
+        = regexp_replace(u.text, '[[:punct:][:space:]]', '', 'g')
+      AND t.text IS NOT NULL AND btrim(t.text) <> ''
+"""
+
+
 def normalize_db_text(value: str) -> str:
     text = unicodedata.normalize("NFD", (value or "").strip())
     out: list[str] = []
@@ -51,7 +68,7 @@ def normalize_db_text(value: str) -> str:
     return re.sub(r"\s+", " ", unicodedata.normalize("NFC", "".join(out))).strip().lower()
 
 SCHEMA_SQL = (Path(__file__).resolve().parent / "public_data_schema.sql").read_text(encoding="utf-8")
-OPEN_LICENSES = frozenset({"CC-BY-4.0", "CC-BY-SA-3.0", "CC-BY-SA-4.0", "Public Domain"})
+LICENSED_TERMS = frozenset({"CC-BY-NC-SA-4.0", "CC-BY-4.0", "CC-BY-SA-3.0", "CC-BY-SA-4.0", "Public Domain"})
 SOUTH_ESTONIAN_LANGS = ("vro", "seto", "mulgi", "tartu", "leivu", "lutsi", "kraasna")
 CHUNK_VERSION = "chars1600-overlap200-v1"
 VEC_DIM = 512
@@ -79,11 +96,15 @@ def _passage_id(language: str, text: str) -> str:
 
 def _allowed_sources(edition: str) -> dict[str, dict]:
     all_sources = json.loads(SOURCES_FILE.read_text(encoding="utf-8"))
-    if edition == "research":
-        return all_sources
-    if edition == "open":
-        return {slug: cfg for slug, cfg in all_sources.items() if cfg.get("license") in OPEN_LICENSES}
-    raise ValueError(f"Unknown edition: {edition}")
+    if edition not in {"open", "research"}:
+        raise ValueError(f"Unknown edition: {edition}")
+    # "open" is the historical path for the licensed bundle, including NC.
+    return {
+        slug: cfg for slug, cfg in all_sources.items()
+        if (cfg.get("license") in LICENSED_TERMS and not cfg.get("website_scrape"))
+        or (edition == "research" and cfg.get("website_scrape") is True
+            and cfg.get("kind") == "corpus" and cfg.get("license") == "unknown")
+    }
 
 
 def _connect_pg(vro_corpora_root: Path):
@@ -119,6 +140,103 @@ def _fetch_large_vectors(pg, passage_ids: set[str], np_mod) -> dict[str, str]:
     return out
 
 
+def _embed_missing(vec_map, db_path, tables, vro_corpora):
+    """Embed texts without a stored vector through vro-corpora's cached voyage-4-large client."""
+    text_sql = {
+        "corpus_units": "SELECT id,text FROM corpus_units",
+        "corpus_translations": "SELECT id,translated_text FROM corpus_translations",
+        "dict_definitions": "SELECT d.id,e.headword || ': ' || d.definition_text FROM dict_definitions d "
+                            "JOIN dict_entries e ON e.id=d.entry_rowid",
+    }
+    texts = {}
+    with closing(sqlite3.connect(str(db_path))) as con:
+        for table, pairs in tables:
+            missing = {rid: pid for rid, pid in pairs if pid not in vec_map}
+            if missing:
+                texts.update((missing[rid], _first_chunk(text)) for rid, text in con.execute(text_sql[table])
+                             if rid in missing)
+    if not texts:
+        return
+    sys.path.insert(0, str(vro_corpora))
+    from scripts.embeddings.backends import Large
+
+    print(f"  [voyage] embedding {len(texts):,} missing texts with voyage-4-large", flush=True)
+    for pid, vec in zip(texts, Large().encode(list(texts.values())), strict=True):
+        values = [float(x) for x in vec[:VEC_DIM]]
+        norm = math.sqrt(sum(x * x for x in values))
+        vec_map[pid] = "[" + ",".join(f"{x / norm:.5f}" for x in values) + "]"
+
+
+def _cached_predictions(path, languages, labels):
+    """Match the private builder's highest-confidence window per unit."""
+    best = {}
+    if path and path.is_file():
+        with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as cache:
+            for uid, lang, raw in cache.execute("""
+                SELECT w.unit_id, w.lang, i.probabilities
+                FROM windows w JOIN inputs i USING(input_id)
+                WHERE w.unit_id IS NOT NULL AND i.probabilities IS NOT NULL
+            """):
+                if uid not in languages or languages[uid] != lang:
+                    continue
+                probs = json.loads(raw)
+                if not probs:
+                    continue
+                if len(probs) != len(labels):
+                    raise ValueError("Classifier label count differs from cached probabilities")
+                idx = max(range(len(probs)), key=probs.__getitem__)
+                score = min(1000, max(0, round(1000 * probs[idx])))
+                if score > best.get(uid, (None, 0))[1]:
+                    best[uid] = (labels[idx], score)
+    return best
+
+
+def _fill_language_predictions(con, root, cache=None, model=None):
+    from vro_mcp.runners.classifier import LABELS, LanguageClassifierRunner
+
+    runs = root / "data/analysis/language_id/corpus_runs"
+    if cache is None and (runs / "latest.json").is_file():
+        cache = runs / json.loads((runs / "latest.json").read_text())["run"] / "classification.sqlite"
+    languages = dict(con.execute("SELECT unit_id,lang FROM corpus_units"))
+    best = _cached_predictions(cache, languages, LABELS)
+    con.executemany("UPDATE corpus_units SET lid_lang=?,lid_conf=? WHERE unit_id=?",
+                    ((label, score, uid) for uid, (label, score) in best.items()))
+    print(f"[LID] {len(best):,} cached out of {len(languages):,}", flush=True)
+    if len(best) == len(languages):
+        return
+    if model is None and cache and cache.with_name("pipeline.json").is_file():
+        model = Path(json.loads(cache.with_name("pipeline.json").read_text())["model"])
+    if not model or not model.is_dir():
+        raise FileNotFoundError("Missing classifier for uncached units. Supply --lid-model.")
+    runner = LanguageClassifierRunner(model.parent)
+    predict = runner._load_member("transformer", model)
+    last = 0
+    while rows := con.execute(
+        "SELECT id,text FROM corpus_units WHERE lid_conf IS NULL AND id>? ORDER BY id LIMIT 512",
+        (last,),
+    ).fetchall():
+        probs = predict([{"text": text} for _, text in rows])
+        con.executemany("UPDATE corpus_units SET lid_lang=?,lid_conf=? WHERE id=?", [
+            (LABELS[int(row.argmax())], round(float(row.max()) * 1000), rid)
+            for (rid, _), row in zip(rows, probs, strict=True)
+        ])
+        last = rows[-1][0]
+
+
+FINEST_UNITS_SQL = """
+    SELECT unit_id, lang, unit_level, doc_id, idx, source_slug, text
+    FROM (
+        SELECT eligible.*, rank() OVER (
+            PARTITION BY lang, source_slug, doc_id
+            ORDER BY CASE unit_level WHEN 'document' THEN 3 WHEN 'paragraph' THEN 2 ELSE 1 END
+        ) AS priority
+        FROM eligible
+    ) ranked
+    WHERE priority = 1
+    ORDER BY lang, doc_id, idx, unit_id
+"""
+
+
 def cmd_export(args: argparse.Namespace) -> None:
     import numpy as np
 
@@ -145,7 +263,7 @@ def cmd_export(args: argparse.Namespace) -> None:
 
     pg = _connect_pg(Path(args.vro_corpora))
 
-    # 1. Corpus documents & sentence units
+    # 1. Corpus documents and searchable units
     doc_meta: dict[str, tuple[str, str | None, str | None, str]] = {}
     for lang, doc_id, row_json in pg.execute(
         """
@@ -163,17 +281,21 @@ def cmd_export(args: argparse.Namespace) -> None:
         url = meta.get("url") or meta.get("source_url") or allowed[slug]["url"]
         doc_meta[doc_id] = (slug, title, author, url)
 
+    # Keep one granularity per source document. Fetching all parent texts
+    # would inflate both the vector index and surface-form frequencies.
     corpus_rows = pg.execute(
-        """
-        SELECT unit_id, lang, unit_level, doc_id, idx,
-               COALESCE(row_json::jsonb->>'source_slug', split_part(doc_id, ':', 1)) AS source_slug,
-               text
-        FROM corpus.current_units
-        WHERE lang = ANY(%s)
-          AND unit_level = 'sentence'
-          AND text IS NOT NULL AND btrim(text) <> ''
-          AND COALESCE(row_json::jsonb->>'source_slug', split_part(doc_id, ':', 1)) = ANY(%s)
-        ORDER BY lang, doc_id, idx, unit_id
+        f"""
+        WITH eligible AS (
+            SELECT unit_id, lang, unit_level, doc_id, idx,
+                   COALESCE(row_json::jsonb->>'source_slug', split_part(doc_id, ':', 1)) AS source_slug,
+                   text
+            FROM corpus.current_units
+            WHERE lang = ANY(%s)
+              AND unit_level IN ('sentence','utterance','paragraph','document')
+              AND text IS NOT NULL AND btrim(text) <> ''
+              AND COALESCE(row_json::jsonb->>'source_slug', split_part(doc_id, ':', 1)) = ANY(%s)
+        )
+        {FINEST_UNITS_SQL}
         """,
         (list(SOUTH_ESTONIAN_LANGS), allowed_corpus),
     ).fetchall()
@@ -183,6 +305,7 @@ def cmd_export(args: argparse.Namespace) -> None:
     unit_pids: list[tuple[int, str]] = []
     source_langs: dict[str, set[str]] = defaultdict(set)
     source_unit_counts: Counter[str] = Counter()
+    examples: dict[tuple[str, str], int] = {}
     wf_counts: Counter[tuple[str, str]] = Counter()
 
     with con:
@@ -194,23 +317,25 @@ def cmd_export(args: argparse.Namespace) -> None:
                 doc_meta[doc_id] = (slug, None, None, allowed[slug]["url"])
             con.execute(
                 """
-                INSERT INTO corpus_units (id, unit_id, lang, unit_level, doc_id, unit_idx, source_slug, text, lid_lang, lid_conf)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO corpus_units (id, unit_id, lang, unit_level, doc_id, unit_idx, source_slug, text)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """,
-                (rowid, unit_id, lang, unit_level, doc_id, idx or 0, slug, text, lang, 100),
+                (rowid, unit_id, lang, unit_level, doc_id, idx or 0, slug, text),
             )
             unit_id_to_rowid[unit_id] = rowid
             unit_pids.append((rowid, _passage_id(lang, text)))
             source_langs[slug].add(lang)
             source_unit_counts[slug] += 1
             for tok in tokenize(text):
-                wf_counts[(lang, tok.lower())] += 1
+                form = (lang, tok.lower())
+                wf_counts[form] += 1
+                examples.setdefault(form, rowid)
 
         con.executemany(
             "INSERT INTO corpus_documents (doc_id, title, author, source_url) VALUES (?, ?, ?, ?)",
             [(d, doc_meta[d][1], doc_meta[d][2], doc_meta[d][3]) for d in sorted(used_docs)],
         )
-    print(f"[corpus] exported {len(unit_id_to_rowid):,} sentence units across {len(used_docs):,} docs ({time.time()-t0:.1f}s)", flush=True)
+    print(f"[corpus] exported {len(unit_id_to_rowid):,} units across {len(used_docs):,} docs ({time.time()-t0:.1f}s)", flush=True)
 
     # 2. Human parallel translations for exported corpus units
     tr_rows = pg.execute(
@@ -223,6 +348,7 @@ def cmd_export(args: argparse.Namespace) -> None:
         """,
         (list(SOUTH_ESTONIAN_LANGS),),
     ).fetchall()
+    tr_rows += pg.execute(RENAMED_SETO_SQL).fetchall()
 
     tr_pids: list[tuple[int, str]] = []
     source_tr_counts: Counter[str] = Counter()
@@ -374,14 +500,26 @@ def cmd_export(args: argparse.Namespace) -> None:
              for rid, (lang, hw, _) in entry_headword.items()],
         )
 
+        if args.reviewed_works:
+            sys.path.insert(0, str(ROOT.parent / "south-estonian-sdk/scripts"))
+            from reviewed_frequencies import reviewed_counts
+            registered = set(_allowed_sources("research"))
+            for language in SOUTH_ESTONIAN_LANGS:
+                pooled = reviewed_counts(ROOT.parent, language, args.reviewed_works,
+                                         lambda text: (t.lower() for t in tokenize(text)), registered)
+                for word, count in pooled.items():
+                    wf_counts[language, word] += count
+            con.execute("CREATE TABLE frequency_scope (scope TEXT NOT NULL)")
+            con.execute("INSERT INTO frequency_scope VALUES ('public_plus_reviewed_aggregates')")
+
         # word_frequencies
         wf_rows = [
-            (lang, key, w, cnt)
+            (lang, key, w, cnt, examples.get((lang, w)))
             for (lang, w), cnt in sorted(wf_counts.items())
             if (key := normalize_db_text(w))
         ]
         con.executemany(
-            "INSERT INTO word_frequencies (lang, lookup_key, form, freq) VALUES (?, ?, ?, ?)",
+            "INSERT INTO word_frequencies (lang, lookup_key, form, freq, example_unit_id) VALUES (?, ?, ?, ?, ?)",
             wf_rows,
         )
 
@@ -400,6 +538,8 @@ def cmd_export(args: argparse.Namespace) -> None:
                 (slug, json.dumps(sorted(source_langs[slug])), uc, tc, dc, cfg["title"], cfg["url"], cfg["license"]),
             )
 
+        _fill_language_predictions(con, Path(args.vro_corpora), args.classification_sqlite, args.lid_model)
+
         # Rebuild FTS5 external-content indexes
         con.execute("INSERT INTO corpus_fts(corpus_fts) VALUES ('rebuild')")
         con.execute("INSERT INTO corpus_translations_fts(corpus_translations_fts) VALUES ('rebuild')")
@@ -412,12 +552,14 @@ def cmd_export(args: argparse.Namespace) -> None:
     all_pids = {pid for _, pid in unit_pids} | {pid for _, pid in tr_pids} | {pid for _, pid in def_pids}
     vec_map = _fetch_large_vectors(pg, all_pids, np)
     pg.close()
+    vec_tables = (("corpus_units", unit_pids), ("corpus_translations", tr_pids), ("dict_definitions", def_pids))
+    _embed_missing(vec_map, out_path, vec_tables, args.vro_corpora)
 
     scon = sqlite3.connect(str(stage_path))
     scon.execute("PRAGMA journal_mode=OFF")
     scon.execute("PRAGMA synchronous=OFF")
     scon.execute("CREATE TABLE vecs (tbl TEXT NOT NULL, row_id INTEGER NOT NULL, vec_json TEXT NOT NULL)")
-    for tbl, pairs in (("corpus_units", unit_pids), ("corpus_translations", tr_pids), ("dict_definitions", def_pids)):
+    for tbl, pairs in vec_tables:
         matched = [(tbl, rid, vec_map[pid]) for rid, pid in pairs if pid in vec_map]
         scon.executemany("INSERT INTO vecs VALUES (?, ?, ?)", matched)
         pct = (len(matched) / len(pairs) * 100) if pairs else 100.0
@@ -479,6 +621,10 @@ def main() -> None:
     p_exp.add_argument("--edition", choices=("open", "research"), required=True)
     p_exp.add_argument("--out", required=True)
     p_exp.add_argument("--vro-corpora", default=str(ROOT.parent / "vro-corpora"))
+
+    p_exp.add_argument("--reviewed-works", type=Path, help="Pool reviewed aggregate counts from independent works")
+    p_exp.add_argument("--classification-sqlite", type=Path, help="Defaults to latest corpus LID run")
+    p_exp.add_argument("--lid-model", type=Path, help="Local xlm_roberta_context directory for cache misses")
 
     p_fin = sub.add_parser("finalize", help="Apply staged voyage-4-large vectors and build libSQL DiskANN indexes")
     p_fin.add_argument("--db", required=True)

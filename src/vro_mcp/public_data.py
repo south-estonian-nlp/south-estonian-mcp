@@ -15,6 +15,9 @@ def render_notice(path: Path) -> str:
     sources = json.loads(SOURCES_FILE.read_text(encoding="utf-8"))
     with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as conn:
         included = {row[0] for row in conn.execute("SELECT source_slug FROM sources")}
+        reviewed_counts = conn.execute(
+            "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='frequency_scope'"
+        ).fetchone()
         aggregate_word_bag = conn.execute(
             "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='word_frequency_metadata'"
         ).fetchone()
@@ -32,6 +35,11 @@ def render_notice(path: Path) -> str:
             "See LICENSE and https://creativecommons.org/licenses/by-sa/4.0/."
         ),
     ]
+    if reviewed_counts:
+        sections.append(
+            "Frequencies include aggregate counts for forms found in at least two "
+            "independently reviewed works. Example links point only to this edition."
+        )
     if aggregate_word_bag:
         sections.append(
             "Word frequencies are pooled counts of individual forms found in at least two "
@@ -67,6 +75,12 @@ def verify_public_data(path: Path) -> None:
     with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as conn:
         if conn.execute("PRAGMA application_id").fetchone()[0] != APPLICATION_ID:
             raise ValueError("Expected a database built by scripts/build_public_data.py")
+        if conn.execute("""
+            SELECT 1 FROM word_frequencies w LEFT JOIN corpus_units u ON w.example_unit_id=u.id
+            WHERE typeof(w.example_unit_id)='integer' AND (u.id IS NULL OR w.lang<>u.lang)
+            LIMIT 1
+        """).fetchone():
+            raise ValueError("Invalid local word example reference")
         for table, kind in (("corpus_units", "corpus"), ("dict_entries", "dictionary"),
                             ("dict_inflection_types", "dictionary")):
             slugs = {row[0] for row in conn.execute(f"SELECT DISTINCT source_slug FROM {table}")}
