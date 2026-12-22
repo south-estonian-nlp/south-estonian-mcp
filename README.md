@@ -16,7 +16,7 @@
   <a href="https://www.python.org/downloads/"><img src="https://img.shields.io/badge/PYTHON-3.11%2B-FAF8F4?style=flat-square&labelColor=18181B" alt="Python 3.11+" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/LICENSE-MIT-D91C2B?style=flat-square&labelColor=18181B" alt="MIT License" /></a>
   <a href="https://huggingface.co/datasets/south-estonian-nlp/south-estonian-mcp-data"><img src="https://img.shields.io/badge/DATASET-HF%20v1-FAF8F4?style=flat-square&labelColor=18181B" alt="Dataset HF v1" /></a>
-  <a href="https://huggingface.co/south-estonian-nlp/south-estonian-models"><img src="https://img.shields.io/badge/GIELLALT-v3.2%20FST-D91C2B?style=flat-square&labelColor=18181B" alt="GiellaLT v3.2 FST" /></a>
+  <a href="https://huggingface.co/south-estonian-nlp/south-estonian-giellalt"><img src="https://img.shields.io/badge/GIELLALT-v3.2%20FST-D91C2B?style=flat-square&labelColor=18181B" alt="GiellaLT v3.2 FST" /></a>
   <a href="#quick-start"><img src="https://img.shields.io/badge/OFFLINE-NO%20API%20KEYS-FAF8F4?style=flat-square&labelColor=18181B" alt="Offline No API Keys" /></a>
 </p>
 
@@ -194,7 +194,7 @@ Enables `analyze_word`, `generate_forms`, `generate_paradigm`, `suggest_correcti
 make giella
 ```
 
-Fetches the prebuilt experimental **GiellaLT v3.2** FSTs and `.zhfst` spellers from [`south-estonian-nlp/south-estonian-models`](https://huggingface.co/south-estonian-nlp/south-estonian-models) (GPL-3.0). Set `VRO_GIELLA_SHARE_DIR` to point to a custom bundle if you build your own with `make giella-build`.
+Fetches the prebuilt experimental **GiellaLT v3.2** FSTs and `.zhfst` spellers from [`south-estonian-nlp/south-estonian-giellalt`](https://huggingface.co/south-estonian-nlp/south-estonian-giellalt) (GPL-3.0). Set `VRO_GIELLA_SHARE_DIR` to point to a custom bundle if you build your own with `make giella-build`.
 
 </details>
 
