@@ -55,3 +55,15 @@ class DictionaryDiacriticsTests(unittest.TestCase):
                         self.assertEqual(rows[0]["matched_via"], "headword")
             finally:
                 store.close()
+
+
+class PhrasePairRankingTests(unittest.TestCase):
+    def test_dictionary_article_beats_phrase_pair_for_the_same_word(self) -> None:
+        from vro_mcp.db import _deduplicate_dict_entries, _rank_dict_entry
+
+        pair = {"entry_id": "smugri4_vasted_n:vro:phrases-1", "lang": "vro", "headword": "sõna",
+                "matched_via": "headword", "definitions": [{"target_lang": "et", "text": "sõna"}]}
+        article = {"entry_id": "ids_vro:vro:18:260", "lang": "vro", "headword": "sõna",
+                   "matched_via": "headword", "definitions": [{"target_lang": "en", "text": "word"}]}
+        ranked = sorted([pair, article], key=lambda e: _rank_dict_entry(e, gloss_key="sõna"))
+        self.assertEqual([e["entry_id"] for e in _deduplicate_dict_entries(ranked)], [article["entry_id"]])
