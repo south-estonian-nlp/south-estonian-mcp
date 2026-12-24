@@ -102,12 +102,11 @@ What comes from where:
 ### Docker
 
 ```sh
-docker build -t south-estonian-mcp https://github.com/south-estonian-nlp/south-estonian-mcp.git
-docker run --rm -v south-estonian-data:/data south-estonian-mcp setup
-claude mcp add south-estonian -- docker run --rm -i -v south-estonian-data:/data south-estonian-mcp
+docker run --rm -v south-estonian-data:/data ghcr.io/south-estonian-nlp/south-estonian-mcp setup
+claude mcp add south-estonian -- docker run --rm -i -v south-estonian-data:/data ghcr.io/south-estonian-nlp/south-estonian-mcp
 ```
 
-For an HTTP server on `http://localhost:8000/mcp`, clone the repository and run `docker compose run --rm mcp setup` and `docker compose up`. It answers only to `localhost`; to reach it by another name, change `MCP_ALLOWED_HOSTS` in `compose.yaml`. Build with `--build-arg EXTRAS=local-mt,semantic` for the optional models.
+For an HTTP server on `http://localhost:8000/mcp`, clone the repository and run `docker compose run --rm mcp setup` and `docker compose up`. It answers only to `localhost`; to reach it by another name, change `MCP_ALLOWED_HOSTS` in `compose.yaml`. The `:full` image also has what `setup --mt --semantic` needs, for offline translation and search by meaning (Intel/AMD only).
 
 ### Connect Your MCP Client
 

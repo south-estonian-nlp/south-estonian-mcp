@@ -23,10 +23,10 @@ alongside the earlier dataset. Existing GiellaLT artifacts live in
 The default is the noncommercial `research` edition. The deploy command
 downloads the selected dataset when its edition or revision changes.
 
-The default hosted image supports full-text search and the existing translation
-API. To enable semantic search in your deployment, install the semantic Python
-dependencies in the Modal image and provision the pinned Voyage model under
-`/data/models/voyage_4_nano`. See [README.md](README.md).
+The server runs on the published Docker image
+`ghcr.io/south-estonian-nlp/south-estonian-mcp:full`, which has everything for
+translation and semantic search. Hydrating also puts both models on the volume.
+Set `MCP_IMAGE` to use another image.
 
 Use an MCP client to connect to the deployment's URL followed by its stored
 `MCP_PATH`. Verify the tool list, `get_language_stats`, and one corpus query.

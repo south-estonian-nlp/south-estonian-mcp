@@ -2,9 +2,11 @@
 #   docker build -t south-estonian-mcp .
 #   docker run --rm -v south-estonian-data:/data south-estonian-mcp setup
 #   docker run --rm -i -v south-estonian-data:/data south-estonian-mcp
+# Published by .github/workflows/docker.yml.
 FROM python:3.12-slim-bookworm
+LABEL org.opencontainers.image.source=https://github.com/south-estonian-nlp/south-estonian-mcp
 
-# Optional extras, e.g. --build-arg EXTRAS=local-mt,semantic (adds PyTorch).
+# Optional extras, e.g. --build-arg EXTRAS=local-mt,semantic (adds PyTorch; semantic needs amd64).
 ARG EXTRAS=""
 
 # hfst-ospell gives spelling suggestions. divvun-checker runs the native
@@ -21,7 +23,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
 WORKDIR /app
 COPY pyproject.toml README.md LICENSE NOTICE.md ./
 COPY src ./src
-RUN pip install --no-cache-dir ".${EXTRAS:+[$EXTRAS]}" \
+# The CPU index keeps several GB of unused CUDA libraries out of the image.
+RUN pip install --no-cache-dir --extra-index-url https://download.pytorch.org/whl/cpu ".${EXTRAS:+[$EXTRAS]}" \
     && useradd --create-home mcp && mkdir /data && chown mcp /data
 
 ENV VRO_DATA_DIR=/data HOST=0.0.0.0
