@@ -44,7 +44,26 @@ The wheel holds the code, grammar guides, leakage rules and the 3.6 MB language
 identification model. Data and GPL-licensed GiellaLT files are never packaged;
 `south-estonian-mcp setup` downloads them.
 
+Releases are built and uploaded by
+[publish.yml](.github/workflows/publish.yml), not from a personal computer: a
+locally built source archive records your username as the owner of every file.
+
+Once, before the first release, add a pending trusted publisher on
+[PyPI](https://pypi.org/manage/account/publishing/) with project
+`south-estonian-mcp`, owner `south-estonian-nlp`, repository
+`south-estonian-mcp`, workflow `publish.yml` and environment `pypi`. In the
+GitHub repository, create the `pypi` environment and add yourself as a required
+reviewer, so that each upload waits for approval. No API token is needed.
+
+For each release, set the version in `pyproject.toml` and `CITATION.cff`, merge
+to `main`, then push a matching tag:
+
 ```sh
-rm -rf dist && uv build && uvx twine check dist/*
-uvx twine upload dist/*
+git tag v0.2.0 && git push origin v0.2.0
+```
+
+To check the package locally without uploading it:
+
+```sh
+rm -rf dist && uv build && uvx twine check --strict dist/*
 ```
