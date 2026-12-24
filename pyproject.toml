@@ -22,7 +22,7 @@ classifiers = [
     "Topic :: Text Processing :: Linguistic",
 ]
 dependencies = [
-    "mcp>=1.10",
+    "mcp>=1.21.2",
     # Where libsql has no prebuilt wheel, the server uses sqlite3 and works without vector search.
     "libsql>=0.1.11; (sys_platform == 'linux' and platform_machine == 'x86_64') or (sys_platform != 'linux' and python_version < '3.14')",
     "numpy>=1.26,<3",

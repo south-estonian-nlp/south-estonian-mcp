@@ -35,7 +35,7 @@ image = (
         "hfst hfst-ospell cg3 divvun-gramcheck",
         "rm -rf /var/lib/apt/lists/*",
     )
-    .pip_install("mcp>=1.10", "libsql>=0.1.11", "numpy>=1.26,<3", "pyhfst>=1.4.1", "uvicorn")
+    .pip_install("mcp>=1.21.2", "libsql>=0.1.11", "numpy>=1.26,<3", "pyhfst>=1.4.1", "uvicorn")
     # Point config + Giella wrappers at the Volume-mounted data (see /data below).
     .env(
         {

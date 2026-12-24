@@ -21,7 +21,7 @@
 </p>
 
 <p>
-  <a href="#live-demos"><b>Live Demos</b></a> &nbsp;·&nbsp;
+  <a href="#live-demo"><b>Live Demo</b></a> &nbsp;·&nbsp;
   <a href="#quick-start"><b>Quick Start</b></a> &nbsp;·&nbsp;
   <a href="#language-coverage"><b>Coverage</b></a> &nbsp;·&nbsp;
   <a href="#mcp-tools--resources"><b>Tools (26)</b></a> &nbsp;·&nbsp;
@@ -52,22 +52,13 @@ Low-resource Finnic languages — **Võro, Seto, Mulgi, Tartu**, and the histori
 
 ---
 
-## Live Demos
+## Live Demo
 
-<table>
-  <tr>
-    <td align="center" width="50%">
-      <img src="https://raw.githubusercontent.com/south-estonian-nlp/south-estonian-mcp/main/assets/modal-setup-claude-code-usage-example.gif" alt="South Estonian MCP in Claude Code" width="100%" />
-      <br />
-      <sub><b>Claude Code + MCP</b> — Grounded lookup, corpus search &amp; proofing directly in your terminal</sub>
-    </td>
-    <td align="center" width="50%">
-      <img src="https://raw.githubusercontent.com/south-estonian-nlp/south-estonian-mcp/main/assets/chatgpt-using-mcp-example.gif" alt="South Estonian MCP in ChatGPT" width="100%" />
-      <br />
-      <sub><b>Remote MCP over HTTP (Modal)</b> — Connecting hosted South Estonian tools to ChatGPT</sub>
-    </td>
-  </tr>
-</table>
+<div align="center">
+  <img src="https://raw.githubusercontent.com/south-estonian-nlp/south-estonian-mcp/main/assets/chatgpt-using-mcp-example.gif" alt="South Estonian MCP in ChatGPT" width="70%" />
+  <br />
+  <sub><b>Remote MCP over HTTP (Modal)</b> — Connecting hosted South Estonian tools to ChatGPT</sub>
+</div>
 
 ### What you can ask your AI
 
@@ -116,7 +107,7 @@ docker run --rm -v south-estonian-data:/data south-estonian-mcp setup
 claude mcp add south-estonian -- docker run --rm -i -v south-estonian-data:/data south-estonian-mcp
 ```
 
-For an HTTP server on `http://localhost:8000/mcp`, clone the repository and run `docker compose run --rm mcp setup` and `docker compose up`. Build with `--build-arg EXTRAS=local-mt,semantic` for the optional models.
+For an HTTP server on `http://localhost:8000/mcp`, clone the repository and run `docker compose run --rm mcp setup` and `docker compose up`. It answers only to `localhost`; to reach it by another name, change `MCP_ALLOWED_HOSTS` in `compose.yaml`. Build with `--build-arg EXTRAS=local-mt,semantic` for the optional models.
 
 ### Connect Your MCP Client
 

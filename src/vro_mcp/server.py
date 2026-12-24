@@ -52,7 +52,30 @@ def _mcp_path_from_env() -> str:
     return path if path.endswith("/mcp") else f"{path.rstrip('/')}/mcp"
 
 
-def create_server() -> Any:
+def _allowed_hosts_from_env() -> list[str] | None:
+    """Host names `serve` answers to; None accepts any.
+
+    Without this check a website can point its own domain at 127.0.0.1 and call
+    the tools from a visitor's browser (DNS rebinding).
+    """
+    if value := os.getenv("MCP_ALLOWED_HOSTS", "").strip():
+        return [host.strip() for host in value.split(",") if host.strip()]
+    if os.getenv("HOST", "127.0.0.1") in {"127.0.0.1", "localhost", "::1"}:
+        return [host + port for host in ("127.0.0.1", "localhost", "[::1]") for port in ("", ":*")]
+    return None
+
+
+def create_server(allowed_hosts: list[str] | None = None) -> Any:
+    security: Any = None
+    if allowed_hosts:
+        from mcp.server.transport_security import TransportSecuritySettings
+
+        security = TransportSecuritySettings(
+            enable_dns_rebinding_protection=True,
+            allowed_hosts=allowed_hosts,
+            allowed_origins=[f"{scheme}://{host}" for scheme in ("http", "https") for host in allowed_hosts],
+        )
+
     try:
         from mcp.types import ToolAnnotations
 
@@ -84,6 +107,7 @@ def create_server() -> Any:
             host="0.0.0.0",
             stateless_http=True,
             streamable_http_path=_mcp_path_from_env(),
+            transport_security=security,
         )
     except ImportError:
         try:
@@ -98,6 +122,7 @@ def create_server() -> Any:
                 kwargs.setdefault("host", "0.0.0.0")
                 kwargs.setdefault("stateless_http", True)
                 kwargs.setdefault("streamable_http_path", _mcp_path_from_env())
+                kwargs.setdefault("transport_security", security)
                 return super().streamable_http_app(**kwargs)
 
         mcp = _CompatMCPServer("south-estonian-mcp")
@@ -698,7 +723,7 @@ USAGE = """usage: south-estonian-mcp [setup | check | serve]
   (no command)   run the MCP server on stdin/stdout
   setup          download the dataset and language tools (setup --help for options)
   check          show which parts are installed
-  serve          run the MCP server over HTTP (HOST, PORT and MCP_PATH variables)
+  serve          run the MCP server over HTTP (HOST, PORT, MCP_PATH and MCP_ALLOWED_HOSTS variables)
 """
 
 
@@ -716,7 +741,7 @@ def main() -> None:
         import uvicorn
 
         uvicorn.run(
-            create_server().streamable_http_app(),
+            create_server(_allowed_hosts_from_env()).streamable_http_app(),
             host=os.getenv("HOST", "127.0.0.1"), port=int(os.getenv("PORT", "8000")),
         )
     elif command:
