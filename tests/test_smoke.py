@@ -542,6 +542,14 @@ class SmokeTests(unittest.TestCase):
         self.assertEqual(result["database"], "south_estonian")
         self.assertIn("setup_hint", result)
 
+    def test_missing_south_estonian_db_is_structured_for_correction(self) -> None:
+        tools = VroTools(replace(load_settings(), south_estonian_db=Path("/tmp/no-such-se.db")))
+        result = tools.suggest_correction("seotud")
+        self.assertFalse(result["available"])
+        self.assertEqual(result["error"], "south_estonian_db_unavailable")
+        self.assertEqual(result["database"], "south_estonian")
+        self.assertIn("setup_hint", result)
+
     def test_missing_word_bag_db_is_structured(self) -> None:
         tools = VroTools(
             replace(
