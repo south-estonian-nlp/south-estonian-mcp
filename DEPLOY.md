@@ -23,10 +23,10 @@ alongside the earlier dataset. Existing GiellaLT artifacts live in
 The default is the noncommercial `research` edition. The deploy command
 downloads the selected dataset when its edition or revision changes.
 
-The server runs on the published Docker image
-`ghcr.io/south-estonian-nlp/south-estonian-mcp:full`, which has everything for
-translation and semantic search. Hydrating also puts both models on the volume.
-Set `MCP_IMAGE` to use another image.
+The server runs on the full Docker image, built from this checkout, which has
+everything for translation and semantic search. Hydrating also puts both models
+on the volume. To use the published image instead, set
+`MCP_IMAGE=ghcr.io/south-estonian-nlp/south-estonian-mcp:full`.
 
 Use an MCP client to connect to the deployment's URL followed by its stored
 `MCP_PATH`. Verify the tool list, `get_language_stats`, and one corpus query.

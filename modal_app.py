@@ -1,7 +1,7 @@
 """Modal deployment of the MCP server. See DEPLOY.md.
 
-Runs on the published Docker image, which has every dependency. The code comes from
-this checkout; the data and models live in a Modal volume, filled by `hydrate_release`.
+Runs on the full Docker image, which has every dependency: built from this checkout, or a
+published one named in `MCP_IMAGE`. The data and models live in a Modal volume, filled by `hydrate_release`.
 """
 
 import os
@@ -12,10 +12,11 @@ import modal
 APP_NAME = os.getenv("MODAL_APP_NAME", "south-estonian-mcp")
 VOLUME_NAME = os.getenv("MODAL_VOLUME_NAME", "south-estonian-mcp-data")
 SECRET_NAME = os.getenv("MODAL_SECRET_NAME", "south-estonian-mcp-secret")
-IMAGE = os.getenv("MCP_IMAGE", "ghcr.io/south-estonian-nlp/south-estonian-mcp:full")
+IMAGE = os.getenv("MCP_IMAGE")
 
 image = (
-    modal.Image.from_registry(IMAGE)
+    (modal.Image.from_registry(IMAGE) if IMAGE
+     else modal.Image.from_dockerfile("Dockerfile", build_args={"EXTRAS": "local-mt,semantic"}))
     .dockerfile_commands("USER root", "ENTRYPOINT []")  # Modal starts its own process
     .env({"PYTHONPATH": "/app/src", "VRO_DATA_DIR": "/data"})
     .add_local_dir("src", "/app/src")
