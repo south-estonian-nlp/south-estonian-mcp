@@ -25,10 +25,9 @@ def render_notice(path: Path) -> str:
     sections = [
         "South Estonian MCP public dataset",
         (
-            "This database collects works under different licenses. "
-            "CC BY-NC-SA 4.0 applies to the SMUGRI-4 material and its adaptations. "
-            "Use of the complete database must respect the noncommercial terms. "
-            "Other sources retain their own terms. See LICENSE and LICENSE-NC-SA."
+            "The works in this database have different licenses. The SMUGRI-4 material is "
+            "under CC BY-NC-SA 4.0, so the database as a whole is for noncommercial use. "
+            "The other sources keep their own terms. See LICENSE and LICENSE-NC-SA."
             if noncommercial else
             "Compilation and adaptations are distributed under CC BY-SA 4.0. "
             "The original source licenses listed below continue to apply. "
@@ -37,8 +36,8 @@ def render_notice(path: Path) -> str:
     ]
     if reviewed_counts:
         sections.append(
-            "Frequencies include aggregate counts for forms found in at least two "
-            "independently reviewed works. Example links point only to this edition."
+            "Word frequencies also count texts that are not in this database. A word from "
+            "those texts is included only if at least two separate works have it."
         )
     if aggregate_word_bag:
         sections.append(
@@ -50,17 +49,15 @@ def render_notice(path: Path) -> str:
         )
     if any(sources[slug].get("website_scrape") for slug in included):
         sections.append(
-            "The direct website sources contain extracted HTML page text. "
-            "Sources marked unknown have no redistribution grant on record. "
-            "The licenses stated elsewhere in this notice apply to their named sources. "
-            "Original authors and site publishers retain their applicable rights."
+            "We found no reuse terms for the sources marked unknown. "
+            "The rights stay with their authors and publishers."
         )
     for slug, source in sources.items():
         if slug not in included:
             continue
         terms = (
-            f"{source['license']} — {source['license_url']}" if source["license_url"]
-            else "Redistribution terms: unknown"
+            f"{source['license']} ({source['license_url']})" if source["license_url"]
+            else "License: unknown"
         )
         sections.append(
             f"{source['title']} ({slug})\n{source['credit']}\n"
@@ -81,8 +78,7 @@ def verify_public_data(path: Path) -> None:
             LIMIT 1
         """).fetchone():
             raise ValueError("Invalid local word example reference")
-        for table, kind in (("corpus_units", "corpus"), ("dict_entries", "dictionary"),
-                            ("dict_inflection_types", "dictionary")):
+        for table, kind in (("corpus_units", "corpus"), ("dict_entries", "dictionary")):
             slugs = {row[0] for row in conn.execute(f"SELECT DISTINCT source_slug FROM {table}")}
             allowed = {slug for slug, policy in sources.items() if policy["kind"] == kind}
             if slugs - allowed:
@@ -93,7 +89,7 @@ def verify_public_data(path: Path) -> None:
                 continue
             if slug not in sources or sources[slug]["license"] != license_name:
                 raise ValueError(f"Unapproved source metadata for {slug}")
-        for table in ("dict_definitions", "dict_examples", "dict_inflections", "dict_cognates", "dict_fts"):
+        for table in ("dict_definitions", "dict_inflections", "dict_cognates", "dict_fts"):
             if conn.execute(f"""
                 SELECT 1 FROM {table} d LEFT JOIN dict_entries e ON d.entry_rowid = e.id
                 WHERE e.id IS NULL LIMIT 1

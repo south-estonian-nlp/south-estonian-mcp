@@ -6,16 +6,16 @@
     "url": "https://fiu-vro.wikipedia.org/",
     "license": "CC-BY-SA-4.0",
     "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
-    "changes": "Extracted main-namespace articles, cleaned markup and segmented text."
+    "changes": "Took the articles, removed wiki markup and split the text into sentences."
   },
   "ilukirjanduskorpus": {
     "kind": "corpus",
-    "title": "Corpus of Fiction in Võro and Seto languages",
+    "title": "Corpus of Fiction in Võro and Seto",
     "credit": "Original authors and editors as identified by the corpus, compiled by Sulev Iva and the University of Tartu",
     "url": "https://doi.org/10.15155/1-00-0000-0000-0000-00186L",
     "license": "CC-BY-SA-3.0",
     "license_url": "https://creativecommons.org/licenses/by-sa/3.0/",
-    "changes": "Extracted and normalized TEI text and segmented the works."
+    "changes": "Took the text out of the TEI files and split it into sentences."
   },
   "setomaa_newspaper_corpus_cc": {
     "kind": "corpus",
@@ -24,16 +24,16 @@
     "url": "https://doi.org/10.15155/1-00-0000-0000-0000-0019CL",
     "license": "CC-BY-SA-3.0",
     "license_url": "https://creativecommons.org/licenses/by-sa/3.0/",
-    "changes": "Selected the archive's Seto-labelled articles, cleaned markup and segmented text."
+    "changes": "Kept the articles marked as Seto and split them into sentences."
   },
   "paraleelkorpus": {
     "kind": "corpus",
-    "title": "Parallel Corpus of Võro and Estonian languages",
+    "title": "Parallel Corpus of Võro and Estonian",
     "credit": "Sulev Iva and the University of Tartu, with original authors and translators",
     "url": "https://doi.org/10.15155/1-00-0000-0000-0000-001A0L",
     "license": "CC-BY-SA-3.0",
     "license_url": "https://creativecommons.org/licenses/by-sa/3.0/",
-    "changes": "Extracted Võro text and aligned human Estonian translations from the publisher's parallel files."
+    "changes": "Took the Võro texts and their Estonian translations from the parallel files."
   },
   "mulk_muigas": {
     "kind": "corpus",
@@ -42,7 +42,7 @@
     "url": "https://www.digar.ee/arhiiv/et/raamatud/184835",
     "license": "Public Domain",
     "license_url": "https://www.digar.ee/arhiiv/et/raamatud/184835",
-    "changes": "Extracted and segmented text from the edition marked Public Domain by DIGAR."
+    "changes": "Took the text out of the book and split it into sentences."
   },
   "ids_vro": {
     "kind": "dictionary",
@@ -51,16 +51,16 @@
     "url": "https://ids.clld.org/providers/ids-cosgrovevoro",
     "license": "CC-BY-4.0",
     "license_url": "https://creativecommons.org/licenses/by/4.0/",
-    "changes": "Imported and normalized Võro forms and concept glosses. Standard Estonian IDS terms (https://ids.clld.org/contributions/127, CC BY 4.0) are joined by concept ID."
+    "changes": "Joined the Võro words with the Estonian words for the same concepts (https://ids.clld.org/contributions/127, CC BY 4.0)."
   },
   "fiu_vrowiki_dictionary": {
     "kind": "dictionary",
-    "title": "Vikipeediä article leads and Wikidata labels",
+    "title": "Võro Wikipedia first sentences and Wikidata labels",
     "credit": "Võro Wikipedia contributors and Wikidata contributors",
     "url": "https://fiu-vro.wikipedia.org/",
     "license": "CC-BY-SA-4.0",
     "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
-    "changes": "Removed wiki markup and normalized the lead sentence. Wikidata labels, titles and item identifiers are CC0 (https://www.wikidata.org/wiki/Wikidata:Licensing)."
+    "changes": "Used the first sentence of an article as the definition and removed wiki markup. Wikidata labels are CC0 (https://www.wikidata.org/wiki/Wikidata:Licensing)."
   },
   "eki_vms_dictionary": {
     "kind": "dictionary",
@@ -69,46 +69,46 @@
     "url": "https://arhiiv.eki.ee/litsents/vaba/dl.cgi?D=vms",
     "license": "Public Domain",
     "license_url": "https://creativecommons.org/publicdomain/mark/1.0/",
-    "changes": "Selected entries attested in South Estonian locations, normalized lookup keys and retained locality evidence. EKI lists the source on its reuse downloads page (https://arhiiv.eki.ee/litsents/)."
+    "changes": "Kept the entries recorded in South Estonian places. EKI lists the dictionary on its reuse page (https://arhiiv.eki.ee/litsents/)."
   },
   "smugri4_vro_laused": {
     "kind": "corpus",
-    "title": "Võro–Estonian examples (TartuNLP SMUGRI-4 laused_n)",
+    "title": "SMUGRI-4 Võro–Estonian examples",
     "credit": "Sulev Iva and the TartuNLP SMUGRI-4 team",
     "url": "https://huggingface.co/datasets/tartuNLP/smugri4-data/tree/902597137be2310f03f5b33292cb01c7585d639b/vro/multi/laused_n",
     "license": "CC-BY-NC-SA-4.0",
     "license_url": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
-    "changes": "Selected and deduplicated provider text units, trimmed whitespace, and indexed the published language fields. Kept unique one-to-one Võro–Estonian pairs and removed identical sides."
+    "changes": "Removed repeated and identical pairs."
   },
   "smugri4_vasted_n": {
     "kind": "dictionary",
-    "title": "Võro–Estonian equivalent phrases (TartuNLP SMUGRI-4 vasted_n)",
+    "title": "SMUGRI-4 Võro–Estonian word and phrase list",
     "credit": "Sulev Iva and the TartuNLP SMUGRI-4 team",
     "url": "https://huggingface.co/datasets/tartuNLP/smugri4-data/tree/902597137be2310f03f5b33292cb01c7585d639b/vro/multi/vasted_n",
     "license": "CC-BY-NC-SA-4.0",
     "license_url": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
-    "changes": "Selected and deduplicated provider glossary groups, preserved phrase forms and variants, and indexed normalized lookup keys."
+    "changes": "Joined repeated entries and added a simplified spelling for search."
   },
   "smugri4_mulgi_dictionary": {
     "kind": "corpus",
-    "title": "Mulgi dictionary usage examples (SMUGRI-4 mes1)",
+    "title": "SMUGRI-4 Mulgi dictionary examples",
     "credit": "Eesti Keele Instituut, the original dictionary compilers, and the TartuNLP SMUGRI-4 team",
     "url": "https://huggingface.co/datasets/tartuNLP/smugri4-data/tree/902597137be2310f03f5b33292cb01c7585d639b/eesti_murded/mulgi/multi/eki_dictionary",
     "license": "CC-BY-NC-SA-4.0",
     "license_url": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
-    "changes": "Indexed dictionary examples and provider glosses as contextual pairs.",
+    "changes": "Paired each example with its Estonian explanation.",
     "translation_targets": [
       "et"
     ]
   },
   "smugri4_seto_dictionary": {
     "kind": "corpus",
-    "title": "Seto dictionary usage examples (SMUGRI-4 sto1)",
+    "title": "SMUGRI-4 Seto dictionary examples",
     "credit": "Eesti Keele Instituut, the original dictionary compilers, and the TartuNLP SMUGRI-4 team",
     "url": "https://huggingface.co/datasets/tartuNLP/smugri4-data/tree/902597137be2310f03f5b33292cb01c7585d639b/eesti_murded/setu/multi/eki_dictionary",
     "license": "CC-BY-NC-SA-4.0",
     "license_url": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
-    "changes": "Indexed dictionary examples and provider glosses as contextual pairs. Omitted four previously flagged glosses.",
+    "changes": "Paired each example with its Estonian explanation and left out four wrong ones.",
     "translation_targets": [
       "et"
     ]
@@ -121,7 +121,7 @@
     "license": "unknown",
     "license_url": null,
     "website_scrape": true,
-    "changes": "Extracted and segmented text from captured HTML pages."
+    "changes": "Took the text from the web pages and split it into sentences."
   },
   "haanimaa": {
     "kind": "corpus",
@@ -131,7 +131,7 @@
     "license": "unknown",
     "license_url": null,
     "website_scrape": true,
-    "changes": "Extracted and segmented text from captured HTML pages."
+    "changes": "Took the text from the web pages and split it into sentences."
   },
   "harmavorguq": {
     "kind": "corpus",
@@ -141,7 +141,7 @@
     "license": "unknown",
     "license_url": null,
     "website_scrape": true,
-    "changes": "Extracted and segmented text from captured HTML pages."
+    "changes": "Took the text from the web pages and split it into sentences."
   },
   "helyait": {
     "kind": "corpus",
@@ -151,7 +151,7 @@
     "license": "unknown",
     "license_url": null,
     "website_scrape": true,
-    "changes": "Extracted and segmented text from captured HTML pages."
+    "changes": "Took the text from the web pages and split it into sentences."
   },
   "keelepesa_haanimaa": {
     "kind": "corpus",
@@ -161,7 +161,7 @@
     "license": "unknown",
     "license_url": null,
     "website_scrape": true,
-    "changes": "Extracted and segmented text from captured HTML pages."
+    "changes": "Took the text from the web pages and split it into sentences."
   },
   "kogukond_setomaa": {
     "kind": "corpus",
@@ -171,7 +171,7 @@
     "license": "unknown",
     "license_url": null,
     "website_scrape": true,
-    "changes": "Extracted and segmented text from captured HTML pages."
+    "changes": "Took the text from the web pages and split it into sentences."
   },
   "laulutii_wp": {
     "kind": "corpus",
@@ -181,17 +181,17 @@
     "license": "unknown",
     "license_url": null,
     "website_scrape": true,
-    "changes": "Extracted and segmented text from captured HTML pages."
+    "changes": "Took the text from the web pages and split it into sentences."
   },
   "liinatsuraq": {
     "kind": "corpus",
-    "title": "Liinatsuraq (wayback)",
+    "title": "Liinatsuraq (Internet Archive)",
     "credit": "Original authors and site publishers",
     "url": "https://web.archive.org/web/20041009161647/http://www.liinatsuraq.ee:80/plaat.html",
     "license": "unknown",
     "license_url": null,
     "website_scrape": true,
-    "changes": "Extracted and segmented text from captured HTML pages."
+    "changes": "Took the text from the web pages and split it into sentences."
   },
   "luulelennud_blog": {
     "kind": "corpus",
@@ -201,7 +201,7 @@
     "license": "unknown",
     "license_url": null,
     "website_scrape": true,
-    "changes": "Extracted and segmented text from captured HTML pages."
+    "changes": "Took the text from the web pages and split it into sentences."
   },
   "mihkelsoon": {
     "kind": "corpus",
@@ -211,7 +211,7 @@
     "license": "unknown",
     "license_url": null,
     "website_scrape": true,
-    "changes": "Extracted and segmented text from captured HTML pages."
+    "changes": "Took the text from the web pages and split it into sentences."
   },
   "mulgimaa_portal": {
     "kind": "corpus",
@@ -221,7 +221,7 @@
     "license": "unknown",
     "license_url": null,
     "website_scrape": true,
-    "changes": "Extracted and segmented text from captured HTML pages."
+    "changes": "Took the text from the web pages and split it into sentences."
   },
   "savvusann": {
     "kind": "corpus",
@@ -231,7 +231,7 @@
     "license": "unknown",
     "license_url": null,
     "website_scrape": true,
-    "changes": "Extracted and segmented text from captured HTML pages."
+    "changes": "Took the text from the web pages and split it into sentences."
   },
   "setoinstituut": {
     "kind": "corpus",
@@ -241,7 +241,7 @@
     "license": "unknown",
     "license_url": null,
     "website_scrape": true,
-    "changes": "Extracted and segmented text from captured HTML pages."
+    "changes": "Took the text from the web pages and split it into sentences."
   },
   "setomaa_portal": {
     "kind": "corpus",
@@ -251,17 +251,17 @@
     "license": "unknown",
     "license_url": null,
     "website_scrape": true,
-    "changes": "Extracted and segmented text from captured HTML pages."
+    "changes": "Took the text from the web pages and split it into sentences."
   },
   "taarkatare": {
     "kind": "corpus",
-    "title": "Taarka Tarõ (wayback)",
+    "title": "Taarka Tarõ (Internet Archive)",
     "credit": "Original authors and site publishers",
     "url": "https://web.archive.org/web/20190915155325/http://taarkatare.com/utskord-oll/kirmasost-maaselitsast-ja-paastust/",
     "license": "unknown",
     "license_url": null,
     "website_scrape": true,
-    "changes": "Extracted and segmented text from captured HTML pages."
+    "changes": "Took the text from the web pages and split it into sentences."
   },
   "tallinnavoruselts": {
     "kind": "corpus",
@@ -271,7 +271,7 @@
     "license": "unknown",
     "license_url": null,
     "website_scrape": true,
-    "changes": "Extracted and segmented text from captured HTML pages."
+    "changes": "Took the text from the web pages and split it into sentences."
   },
   "umakiil": {
     "kind": "corpus",
@@ -281,7 +281,7 @@
     "license": "unknown",
     "license_url": null,
     "website_scrape": true,
-    "changes": "Extracted and segmented text from captured HTML pages."
+    "changes": "Took the text from the web pages and split it into sentences."
   },
   "umapido": {
     "kind": "corpus",
@@ -291,17 +291,17 @@
     "license": "unknown",
     "license_url": null,
     "website_scrape": true,
-    "changes": "Extracted and segmented text from captured HTML pages."
+    "changes": "Took the text from the web pages and split it into sentences."
   },
   "umapido_wp": {
     "kind": "corpus",
-    "title": "Uma Pido (Wordpress)",
+    "title": "Uma Pido (WordPress)",
     "credit": "Original authors and site publishers",
     "url": "https://umapido.wordpress.com/",
     "license": "unknown",
     "license_url": null,
     "website_scrape": true,
-    "changes": "Extracted and segmented text from captured HTML pages."
+    "changes": "Took the text from the web pages and split it into sentences."
   },
   "vanavorumaamuuseumid": {
     "kind": "corpus",
@@ -311,7 +311,7 @@
     "license": "unknown",
     "license_url": null,
     "website_scrape": true,
-    "changes": "Extracted and segmented text from captured HTML pages."
+    "changes": "Took the text from the web pages and split it into sentences."
   },
   "visitsetomaa": {
     "kind": "corpus",
@@ -321,7 +321,7 @@
     "license": "unknown",
     "license_url": null,
     "website_scrape": true,
-    "changes": "Extracted and segmented text from captured HTML pages."
+    "changes": "Took the text from the web pages and split it into sentences."
   },
   "vorokiil_blog": {
     "kind": "corpus",
@@ -331,7 +331,7 @@
     "license": "unknown",
     "license_url": null,
     "website_scrape": true,
-    "changes": "Extracted and segmented text from captured HTML pages."
+    "changes": "Took the text from the web pages and split it into sentences."
   },
   "vorokongress": {
     "kind": "corpus",
@@ -341,7 +341,7 @@
     "license": "unknown",
     "license_url": null,
     "website_scrape": true,
-    "changes": "Extracted and segmented text from captured HTML pages."
+    "changes": "Took the text from the web pages and split it into sentences."
   },
   "voroselts": {
     "kind": "corpus",
@@ -351,7 +351,7 @@
     "license": "unknown",
     "license_url": null,
     "website_scrape": true,
-    "changes": "Extracted and segmented text from captured HTML pages."
+    "changes": "Took the text from the web pages and split it into sentences."
   },
   "wi_ee": {
     "kind": "corpus",
@@ -361,16 +361,16 @@
     "license": "unknown",
     "license_url": null,
     "website_scrape": true,
-    "changes": "Extracted and segmented text from captured HTML pages."
+    "changes": "Took the text from the web pages and split it into sentences."
   },
   "smugri4_vro": {
     "kind": "corpus",
-    "title": "SMUGRI-4 Võro corpus (via vro-corpora)",
-    "credit": "TartuNLP SMUGRI-4 distribution (Uma Leht, fiction, parallel texts; Uma Leht legacy-font glyphs repaired in vro-corpora v1.9.12)",
+    "title": "SMUGRI-4 Võro corpus",
+    "credit": "TartuNLP SMUGRI-4 (Uma Leht newspaper, fiction and parallel texts)",
     "url": "https://huggingface.co/datasets/tartuNLP/smugri4-data",
     "license": "CC-BY-NC-SA-4.0",
     "license_url": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
-    "changes": "Exported directly from vro-corpora active release with legacy-font glyph repairs and sentence segmentation.",
+    "changes": "Repaired damaged letters from an old newspaper font and split the text into sentences.",
     "translation_targets": [
       "et",
       "en",
@@ -379,11 +379,11 @@
   },
   "smugri4_seto": {
     "kind": "corpus",
-    "title": "SMUGRI-4 Seto corpus (via vro-corpora)",
-    "credit": "TartuNLP SMUGRI-4 distribution (Setomaa newspaper archive and 2020+ texts)",
+    "title": "SMUGRI-4 Seto corpus",
+    "credit": "TartuNLP SMUGRI-4 (Setomaa newspaper archive and texts from 2020 on)",
     "url": "https://huggingface.co/datasets/tartuNLP/smugri4-data",
     "license": "CC-BY-NC-SA-4.0",
     "license_url": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
-    "changes": "Exported directly from vro-corpora active release with sentence segmentation."
+    "changes": "Split the text into sentences."
   }
 }

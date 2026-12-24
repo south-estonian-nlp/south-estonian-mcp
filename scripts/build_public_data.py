@@ -45,7 +45,7 @@ _LOOKUP_STRIP_CHARS = frozenset("´ʼ’‘'`·•|")
 # gave 31,000 of them new IDs. Their human translations still carry the old ones. Each
 # document is one sentence, so match through the document and require the same letters.
 RENAMED_SETO_SQL = """
-    SELECT u.unit_id, t.lang, t.target_lang, t.text, t.engine
+    SELECT u.unit_id, t.lang, t.target_lang, t.text
     FROM translations.active_translations t
     JOIN corpus.current_sentences u ON u.lang = t.lang AND u.doc_id = t.unit_id || ':doc'
     WHERE t.lang = 'seto' AND t.origin = 'human'
@@ -92,6 +92,35 @@ def _first_chunk(text: str, maximum: int = 1600) -> str:
 def _passage_id(language: str, text: str) -> str:
     piece = _first_chunk(text)
     return hashlib.sha256((CHUNK_VERSION + "\0" + language + "\0" + piece).encode("utf-8")).hexdigest()
+
+
+def drop_unused(con) -> list[str]:
+    """Drop tables without rows, and columns without a value or outside the schema."""
+    with closing(sqlite3.connect(":memory:")) as model:
+        model.executescript(SCHEMA_SQL.replace("F8_BLOB(512)", "BLOB"))
+        tables = [r[0] for r in model.execute(
+            "SELECT name FROM sqlite_schema WHERE type='table' AND sql LIKE 'CREATE TABLE%' AND name NOT LIKE '%\\_fts%' ESCAPE '\\'")]
+        wanted = {table: {r[1] for r in model.execute(f"PRAGMA table_info({table})")} for table in tables}
+    con.execute("DROP INDEX IF EXISTS idx_corpus_tr_lang_tgt_rel")
+    con.execute("CREATE INDEX IF NOT EXISTS idx_corpus_tr_lang_tgt ON corpus_translations(lang, target_lang)")
+    dropped = []
+    for table, columns in wanted.items():
+        present = [r[1] for r in con.execute(f"PRAGMA table_info({table})").fetchall()]
+        if not present:
+            continue
+        if not con.execute(f"SELECT 1 FROM {table} LIMIT 1").fetchone():
+            con.execute(f"DROP TABLE {table}")
+            dropped.append(table)
+            continue
+        for column in present:
+            if column.endswith("_vec"):
+                continue
+            if column not in columns or not con.execute(
+                f"SELECT 1 FROM {table} WHERE {column} IS NOT NULL LIMIT 1"
+            ).fetchone():
+                con.execute(f"ALTER TABLE {table} DROP COLUMN {column}")
+                dropped.append(f"{table}.{column}")
+    return dropped
 
 
 def _allowed_sources(edition: str) -> dict[str, dict]:
@@ -340,7 +369,7 @@ def cmd_export(args: argparse.Namespace) -> None:
     # 2. Human parallel translations for exported corpus units
     tr_rows = pg.execute(
         """
-        SELECT unit_id, lang, target_lang, text, engine
+        SELECT unit_id, lang, target_lang, text
         FROM translations.active_translations
         WHERE origin = 'human'
           AND lang = ANY(%s)
@@ -354,17 +383,17 @@ def cmd_export(args: argparse.Namespace) -> None:
     source_tr_counts: Counter[str] = Counter()
     tr_id = 0
     with con:
-        for unit_id, lang, target_lang, tr_text, engine in tr_rows:
+        for unit_id, lang, target_lang, tr_text in tr_rows:
             u_rowid = unit_id_to_rowid.get(unit_id)
             if u_rowid is None:
                 continue
             tr_id += 1
             con.execute(
                 """
-                INSERT INTO corpus_translations (id, unit_rowid, lang, target_lang, translated_text, origin, engine, reliability)
-                VALUES (?, ?, ?, ?, ?, 'human', ?, 100)
+                INSERT INTO corpus_translations (id, unit_rowid, lang, target_lang, translated_text, origin)
+                VALUES (?, ?, ?, ?, ?, 'human')
                 """,
-                (tr_id, u_rowid, lang, target_lang, tr_text, engine or "human"),
+                (tr_id, u_rowid, lang, target_lang, tr_text),
             )
             tr_pids.append((tr_id, _passage_id(target_lang, tr_text)))
             slug = doc_meta.get(unit_id.split(":s:")[0], (unit_id.split(":")[0],))[0]
@@ -545,6 +574,8 @@ def cmd_export(args: argparse.Namespace) -> None:
         con.execute("INSERT INTO corpus_translations_fts(corpus_translations_fts) VALUES ('rebuild')")
         con.execute(f"PRAGMA application_id = {APPLICATION_ID}")
 
+    print("Left out as empty:", ", ".join(drop_unused(con)), flush=True)
+    con.commit()
     con.close()
     print(f"[dict] exported {len(entry_id_to_rowid):,} entries, {len(def_pids):,} defs, {len(cog_rows):,} cognates ({time.time()-t0:.1f}s)", flush=True)
 
@@ -613,6 +644,18 @@ def cmd_finalize(args: argparse.Namespace) -> None:
     print(f"[finalize] {db_path.name} verified OK ({db_path.stat().st_size / 1e6:.1f} MB)", flush=True)
 
 
+def cmd_trim(args: argparse.Namespace) -> None:
+    import libsql
+
+    with closing(libsql.connect(args.db)) as con:
+        print("Dropped:", ", ".join(drop_unused(con)))
+        for slug, cfg in json.loads(SOURCES_FILE.read_text(encoding="utf-8")).items():
+            con.execute("UPDATE sources SET sample_title=?, sample_url=? WHERE source_slug=?",
+                        (cfg["title"], cfg["url"], slug))
+        con.commit()  # No VACUUM: it would rebuild the vector indexes for hours and save little.
+    verify_public_data(Path(args.db))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -629,11 +672,11 @@ def main() -> None:
     p_fin = sub.add_parser("finalize", help="Apply staged voyage-4-large vectors and build libSQL DiskANN indexes")
     p_fin.add_argument("--db", required=True)
 
+    p_trim = sub.add_parser("trim", help="Drop the unused columns of a finished database")
+    p_trim.add_argument("--db", required=True)
+
     args = parser.parse_args()
-    if args.cmd == "export":
-        cmd_export(args)
-    else:
-        cmd_finalize(args)
+    {"export": cmd_export, "finalize": cmd_finalize, "trim": cmd_trim}[args.cmd](args)
 
 
 if __name__ == "__main__":

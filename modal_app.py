@@ -81,7 +81,7 @@ def hydrate_release_data(
     data_edition: str = "research",
     data_rev: str = "v1",
     giella_repo: str = "south-estonian-nlp/south-estonian-giellalt",
-    giella_rev: str = "giella-v3.5",
+    giella_rev: str = "giella-v3.5.0",
 ):
     data_root = Path("/data")
     db_path = data_root / "south_estonian_public.db"
@@ -156,7 +156,7 @@ def hydrate_release():
         data_edition=os.getenv("VRO_DATA_EDITION", "research"),
         data_rev=os.getenv("VRO_DATA_REV", "v1"),
         giella_repo=os.getenv("VRO_GIELLA_HF_REPO", "south-estonian-nlp/south-estonian-giellalt"),
-        giella_rev=os.getenv("VRO_GIELLA_HF_REVISION", "giella-v3.5"),
+        giella_rev=os.getenv("VRO_GIELLA_HF_REVISION", "giella-v3.5.0"),
     )
 
 

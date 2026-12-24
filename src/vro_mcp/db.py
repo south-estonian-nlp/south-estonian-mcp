@@ -457,6 +457,12 @@ class SouthEstonianStore:
                 self._schema_columns[table] = cached
             return cached
 
+    def _select(self, conn: libsql.Connection, table: str, columns: str, alias: str = "") -> str:
+        """Column list for a query. A column that this dataset does not have reads as NULL."""
+        known = self._table_columns(conn, table)
+        prefix = f"{alias}." if alias else ""
+        return ", ".join(prefix + c if c in known else "NULL" for c in columns.replace(",", " ").split())
+
     def _document_info(
         self, conn: libsql.Connection, slug: str, doc_id: str, include_urls: bool,
     ) -> dict[str, str]:
@@ -515,10 +521,9 @@ class SouthEstonianStore:
         tgt_norm = target_lang.casefold().strip() if target_lang and target_lang.strip() else None
 
         defs_by_entry: dict[int, list[dict[str, Any]]] = {rid: [] for rid in rowids}
-        def_columns = self._table_columns(conn, "dict_definitions")
-        evidence_column = "source_evidence" if "source_evidence" in def_columns else "NULL"
+        def_columns = self._select(conn, "dict_definitions", "sense, source_evidence")
         def_sql = (
-            f"SELECT entry_rowid, target_lang, definition_text, sense, {evidence_column} "
+            f"SELECT entry_rowid, target_lang, definition_text, {def_columns} "
             f"FROM dict_definitions WHERE entry_rowid IN ({placeholders})"
         )
         def_params: list[Any] = list(rowids)
@@ -540,11 +545,9 @@ class SouthEstonianStore:
         raw_infl_by_entry: dict[int, list[str]] = {rid: [] for rid in rowids}
         raw_infl_seen: dict[int, set[str]] = {rid: set() for rid in rowids}
         if include_inflections or change_to_raw:
-            # Older released datasets lack source evidence columns.
-            infl_columns = self._table_columns(conn, "dict_inflections")
-            raw_column = "raw_text" if "raw_text" in infl_columns else "NULL"
+            infl_columns = self._select(conn, "dict_inflections", "notation, raw_text")
             for erid, form, gtag, notation, raw in conn.execute(
-                f"SELECT entry_rowid, form, grammatical_tag, notation, {raw_column} "
+                f"SELECT entry_rowid, form, grammatical_tag, {infl_columns} "
                 f"FROM dict_inflections WHERE entry_rowid IN ({placeholders}) ORDER BY id",
                 tuple(rowids),
             ).fetchall():
@@ -798,10 +801,15 @@ class SouthEstonianStore:
                     continue
 
                 ph = ",".join("?" for _ in ranked_rowids)
+                entry_columns = self._select(
+                    conn, "dict_entries",
+                    "id, entry_id, lang, headword, lookup_key, homonym, pos, inflection_type, variants, "
+                    "localities, cross_references, notes, source_slug, source_url",
+                )
                 raw_map = {
                     int(row[0]): row
                     for row in conn.execute(
-                        f"SELECT id, entry_id, lang, headword, lookup_key, homonym, pos, inflection_type, variants, localities, cross_references, notes, source_slug, source_url "
+                        f"SELECT {entry_columns} "
                         f"FROM dict_entries WHERE id IN ({ph})",
                         tuple(ranked_rowids),
                     ).fetchall()
@@ -867,7 +875,7 @@ class SouthEstonianStore:
                 where_sql = " AND ".join(filters)
                 rows = conn.execute(
                     f"""
-                    SELECT dd.entry_rowid, dd.lang, dd.target_lang, dd.definition_text, dd.sense,
+                    SELECT dd.entry_rowid, dd.lang, dd.target_lang, dd.definition_text, {self._select(conn, "dict_definitions", "sense", "dd")},
                            vector_distance_cos(dd.def_vec, vector8(?)) AS dist
                     FROM vector_top_k('idx_dict_def_vec', vector8(?), ?) AS vt
                     JOIN dict_definitions dd ON dd.id = vt.id
@@ -893,7 +901,7 @@ class SouthEstonianStore:
                     fb_params.append(max(effective_limit * 5, 50))
                     fb_rows = conn.execute(
                         f"""
-                        SELECT entry_rowid, lang, target_lang, definition_text, sense,
+                        SELECT entry_rowid, lang, target_lang, definition_text, {self._select(conn, "dict_definitions", "sense")},
                                vector_distance_cos(def_vec, vector8(?)) AS dist
                         FROM dict_definitions
                         WHERE {' AND '.join(fb_filters)}
@@ -938,7 +946,7 @@ class SouthEstonianStore:
                         fts_order.append((erid_i, str(dtext or "")))
                     ph_fts = ",".join("?" for _ in fts_order)
                     def_sql = (
-                        f"SELECT entry_rowid, target_lang, definition_text, sense "
+                        f"SELECT entry_rowid, target_lang, definition_text, {self._select(conn, 'dict_definitions', 'sense')} "
                         f"FROM dict_definitions WHERE entry_rowid IN ({ph_fts})"
                     )
                     def_params: list[Any] = [erid_i for erid_i, _ in fts_order]
@@ -988,11 +996,11 @@ class SouthEstonianStore:
             has_fts = bool(fts_entries)
             top_erids = sorted(fused.keys(), key=lambda r: rrf_scores[r], reverse=True)[:effective_limit * 3]
             ph = ",".join("?" for _ in top_erids)
-            url_column = "source_url" if "source_url" in self._table_columns(conn, "dict_entries") else "NULL"
+            entry_columns = self._select(conn, "dict_entries", "id, entry_id, lang, headword, pos, source_slug, source_url")
             entry_map = {
                 int(r[0]): r
                 for r in conn.execute(
-                    f"SELECT id, entry_id, lang, headword, pos, source_slug, {url_column} FROM dict_entries WHERE id IN ({ph})",
+                    f"SELECT {entry_columns} FROM dict_entries WHERE id IN ({ph})",
                     tuple(top_erids),
                 ).fetchall()
             }
@@ -1204,7 +1212,8 @@ class SouthEstonianStore:
         include_urls: bool = False,
     ) -> dict[str, Any]:
         wf_sql = (
-            "SELECT lang, form, freq, lemma_et, pos, morph, example_unit_id, sources_json "
+            f"SELECT lang, form, freq, {self._select(conn, 'word_frequencies', 'lemma_et, pos, morph')}, "
+            f"example_unit_id, {self._select(conn, 'word_frequencies', 'sources_json')} "
             "FROM word_frequencies WHERE lookup_key = ?"
         )
         wf_params: list[Any] = [key]
@@ -1544,13 +1553,7 @@ class SouthEstonianStore:
         search_source = True
         search_trans = True
 
-        select_cols = (
-            "ct.id, cu.unit_id, cu.lang, ct.target_lang, cu.unit_level, cu.doc_id, cu.unit_idx, "
-            "cu.source_slug, cu.text, ct.translated_text, ct.origin, ct.engine, ct.reliability, "
-            "cu.lid_lang, cu.lid_conf, "
-            "ct.q_overall, ct.q_meaning, ct.q_omission, ct.q_addition, ct.q_facts, ct.q_naturalness, "
-            "ct.q_repetition, ct.q_artifacts, ct.q_intrusion, ct.q_integrity, ct.q_uncertain"
-        )
+        q_cols = [column for column, _, _ in _QUALITY_WARNING_LABELS]
 
         def _filter_sql(alias_cu: str, alias_ct: str) -> tuple[list[str], list[Any]]:
             clauses: list[str] = []
@@ -1568,6 +1571,14 @@ class SouthEstonianStore:
             return clauses, prm
 
         with self._connection() as conn:
+            select_cols = (
+                "ct.id, cu.unit_id, cu.lang, ct.target_lang, cu.unit_level, cu.doc_id, cu.unit_idx, "
+                "cu.source_slug, cu.text, ct.translated_text, ct.origin, "
+                + self._select(conn, "corpus_translations", "engine, reliability", "ct")
+                + ", cu.lid_lang, cu.lid_conf, "
+                + self._select(conn, "corpus_translations", " ".join(q_cols), "ct")
+            )
+            best_first = f"metric ASC, {self._select(conn, 'corpus_translations', 'reliability', 'ct')} DESC"
             streams: list[tuple[str, list[tuple[Any, ...]]]] = []
             extra_f, extra_p = _filter_sql("cu", "ct")
             overfetch = max(effective_limit * 20, 200) if (norm_lang or tgt_norm or origins) else max(effective_limit * 10, 120)
@@ -1584,7 +1595,7 @@ class SouthEstonianStore:
                             f"JOIN corpus_translations ct ON ct.id = corpus_translations_fts.rowid "
                             f"JOIN corpus_units cu ON cu.id = ct.unit_rowid "
                             f"WHERE {' AND '.join(where_t)} "
-                            f"ORDER BY metric ASC, ct.reliability DESC LIMIT ?",
+                            f"ORDER BY {best_first} LIMIT ?",
                             (fts_q, *extra_p, max(effective_limit * 5, 50)),
                         ).fetchall()
                         streams.append(("translation_fts", rows_ft))
@@ -1596,7 +1607,7 @@ class SouthEstonianStore:
                             f"JOIN corpus_units cu ON cu.id = corpus_fts.rowid "
                             f"JOIN corpus_translations ct ON ct.unit_rowid = cu.id "
                             f"WHERE {' AND '.join(where_s)} "
-                            f"ORDER BY metric ASC, ct.reliability DESC LIMIT ?",
+                            f"ORDER BY {best_first} LIMIT ?",
                             (fts_q, *extra_p, max(effective_limit * 5, 50)),
                         ).fetchall()
                         streams.append(("source_fts", rows_fs))
@@ -1654,7 +1665,7 @@ class SouthEstonianStore:
                 is_vec = s_name.endswith("_vec")
                 for rank_i, row in enumerate(s_rows):
                     ct_id = int(row[0])
-                    rel = int(row[12])
+                    rel = int(row[12] or 0)
                     if is_vec:
                         cos_sim = max(0.0, 1.0 - float(row[26]))
                         rrf = _vector_rrf_weight(cos_sim) / (60.0 + rank_i + 1)
@@ -1696,19 +1707,6 @@ class SouthEstonianStore:
                 ctx_map = self._fetch_context_neighbors(conn, ctx_keys)
 
             results: list[dict[str, Any]] = []
-            q_cols = (
-                "q_overall",
-                "q_meaning",
-                "q_omission",
-                "q_addition",
-                "q_facts",
-                "q_naturalness",
-                "q_repetition",
-                "q_artifacts",
-                "q_intrusion",
-                "q_integrity",
-                "q_uncertain",
-            )
             for cid in chosen:
                 info = rec_data[cid]
                 row = info["row"]

@@ -69,7 +69,7 @@ package-data: ## Build the reviewed public dataset release archive
 	  if [ -f data/lewn-public.xml ]; then \
 	    data_files+=(lewn-public.xml); \
 	  fi; \
-	  tar cJf $(DATA_ASSET) -C data "$${data_files[@]}" -C "$$stage" "$${files[@]}"
+	  COPYFILE_DISABLE=1 tar cJf $(DATA_ASSET) --uid 0 --gid 0 --uname root --gname root -C data "$${data_files[@]}" -C "$$stage" "$${files[@]}"
 
 package-giella: ## Build the giella-share release archive from data/giella-share/
 	test -f data/giella-share/LICENSE || { echo "data/giella-share/LICENSE missing; build with 'make giella-build' first"; exit 1; }

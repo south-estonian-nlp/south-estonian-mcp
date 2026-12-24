@@ -34,6 +34,22 @@ class PublicBuildTests(unittest.TestCase):
             self.assertEqual(con.execute("SELECT lid_lang,lid_conf FROM corpus_units").fetchone(),
                              (None, None))
 
+    def test_unused_columns_are_dropped(self):
+        with sqlite3.connect(":memory:") as con:
+            con.executescript(build.SCHEMA_SQL)
+            con.execute("ALTER TABLE corpus_translations ADD COLUMN q_overall INTEGER")
+            con.execute("""INSERT INTO corpus_translations
+                (id, unit_rowid, lang, target_lang, translated_text, origin, q_overall)
+                VALUES (1,1,'vro','et','tere','human',5)""")
+            con.execute("INSERT INTO word_frequencies (id,lang,lookup_key,form,freq,pos) VALUES (1,'vro','a','a',1,'N')")
+            dropped = build.drop_unused(con)
+            self.assertIn("corpus_translations.q_overall", dropped)
+            self.assertIn("word_frequencies.morph", dropped)
+            self.assertIn("dict_examples", dropped)
+            self.assertNotIn("word_frequencies.pos", dropped)
+            columns = [r[1] for r in con.execute("PRAGMA table_info(corpus_translations)")]
+            self.assertEqual(columns, ["id", "unit_rowid", "lang", "target_lang", "translated_text", "origin", "tr_vec"])
+
     def test_finest_units(self):
         with sqlite3.connect(":memory:") as con:
             con.execute("CREATE TABLE eligible(unit_id,lang,unit_level,doc_id,idx,source_slug,text)")

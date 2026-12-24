@@ -118,19 +118,6 @@ CREATE TABLE corpus_translations (
             target_lang TEXT NOT NULL,
             translated_text TEXT NOT NULL,
             origin TEXT NOT NULL,
-            engine TEXT,
-            reliability INTEGER NOT NULL,
-            q_overall INTEGER,
-            q_meaning INTEGER,
-            q_omission INTEGER,
-            q_addition INTEGER,
-            q_facts INTEGER,
-            q_naturalness INTEGER,
-            q_repetition INTEGER,
-            q_artifacts INTEGER,
-            q_intrusion INTEGER,
-            q_integrity INTEGER,
-            q_uncertain INTEGER,
             tr_vec F8_BLOB(512)
         );
 
@@ -182,7 +169,7 @@ CREATE INDEX idx_corpus_units_doc_idx ON corpus_units(doc_id, unit_idx);
 
 CREATE INDEX idx_corpus_tr_unit ON corpus_translations(unit_rowid);
 
-CREATE INDEX idx_corpus_tr_lang_tgt_rel ON corpus_translations(lang, target_lang, origin, reliability DESC);
+CREATE INDEX idx_corpus_tr_lang_tgt ON corpus_translations(lang, target_lang);
 
 CREATE INDEX idx_wf_key ON word_frequencies(lookup_key);
 
