@@ -12,7 +12,7 @@ Interpret authentic spoken and dictionary Tartu dialect (`murdekorpus_tartu`, `e
 3. **Preserve Signature Phonology & Pronouns:** `üits`, `kaits`, `nuu`, `näile`, `säidse`, `manu`, `kaema`.
 
 ## Recommended MCP Workflow for Tartu
-1. Read `get_translation_guide("tartu")`, `get_grammar_resource("tartu", "nouns")`, and `get_grammar_resource("tartu", "verbs")`.
+1. Read `get_grammar_resource("tartu", "guide")`, `get_grammar_resource("tartu", "nouns")`, and `get_grammar_resource("tartu", "verbs")`.
 2. Lookup lexical items & regional senses: `lookup_words(words, lang="tartu")` (searches 11k+ EMS/VMS Tartu entries) and `find_cognates(word, lang="tartu")` to compare across Mulgi/Võro/Seto.
 3. Retrieve authentic dialect spoken usage & parallel examples: `search_parallel_examples(query, lang="tartu", mode="hybrid")` and `search_corpus(query, lang="tartu", mode="hybrid")`.
-4. Purity & Classification Gate: `check_purity_with_rules(text=draft, lang="tartu")` and `classify_language(draft, source_lang_prior="tartu")`. (Offline `translate_mt` does not target `tartu`; rely on retrieved examples + LLM drafting.)
+4. Purity & Classification Gate: `check_purity(text=draft, lang="tartu")` and `classify_language(draft, source_lang_prior="tartu")`. (Offline `translate_mt` does not target `tartu`; rely on retrieved examples + LLM drafting.)

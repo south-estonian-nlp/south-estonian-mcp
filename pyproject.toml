@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=69", "wheel"]
+requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,20 +8,35 @@ version = "0.2.0"
 description = "Public South Estonian dictionary, corpus, grammar, and language tools over MCP."
 readme = "README.md"
 requires-python = ">=3.11"
-license = "MIT"
+license = "MIT AND Apache-2.0"
 license-files = ["LICENSE", "NOTICE.md"]
+authors = [{ name = "South Estonian NLP Contributors" }]
+keywords = ["mcp", "model-context-protocol", "voro", "seto", "mulgi", "south-estonian", "nlp", "dictionary", "corpus", "giellalt"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "Natural Language :: Estonian",
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Topic :: Text Processing :: Linguistic",
+]
 dependencies = [
-    "mcp>=1.0.0",
-    "libsql>=0.1.11",
+    "mcp>=1.10",
+    # Where libsql has no prebuilt wheel, the server uses sqlite3 and works without vector search.
+    "libsql>=0.1.11; (sys_platform == 'linux' and platform_machine == 'x86_64') or (sys_platform != 'linux' and python_version < '3.14')",
+    "numpy>=1.26,<3",
+    "pyhfst>=1.4.1",
 ]
 
 [project.urls]
 Homepage = "https://github.com/south-estonian-nlp/south-estonian-mcp"
 Repository = "https://github.com/south-estonian-nlp/south-estonian-mcp"
+Dataset = "https://huggingface.co/datasets/south-estonian-nlp/south-estonian-mcp-data"
 
 [project.optional-dependencies]
 modal = ["modal"]
-semantic = ["numpy>=1.26,<3", "torch>=2.2", "transformers>=4.56,<5", "sentence-transformers>=3.0", "safetensors>=0.4", "huggingface-hub>=0.24"]
+semantic = ["libsql>=0.1.11", "torch>=2.2", "transformers>=4.56,<5", "sentence-transformers>=3.0", "safetensors>=0.4", "huggingface-hub>=0.24"]
 classifier = ["numpy>=1.26,<3", "torch>=2.2", "transformers>=4.56,<5", "sentencepiece>=0.2", "safetensors>=0.4", "scikit-learn>=1.4", "scipy>=1.11", "joblib>=1.3", "fasttext>=0.9.3"]
 local-mt = ["torch>=2.2", "transformers>=4.56,<5", "sentencepiece>=0.2", "safetensors>=0.4"]
 dev = ["pytest>=8.0"]
@@ -37,6 +52,8 @@ where = ["src"]
 vro_mcp = [
     "rules/*.json",
     "sources-public.json",
+    "langid/*.bin",
+    "langid/*.json",
     "resources/*.md",
     "resources/*/*.md",
     "resources/*/*.json",

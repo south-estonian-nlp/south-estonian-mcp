@@ -63,7 +63,7 @@ class VoyageNanoRunner:
             if not (self.model_dir / "model.safetensors").exists():
                 raise FileNotFoundError(
                     f"Local Voyage-4-Nano weights not found at {self.model_dir}. "
-                    "Run scripts/bundle_models.py first."
+                    "Run `south-estonian-mcp setup --semantic` first."
                 )
             os.environ.setdefault("HF_HUB_OFFLINE", "1")
             os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")

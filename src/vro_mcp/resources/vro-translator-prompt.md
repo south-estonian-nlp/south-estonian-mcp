@@ -84,11 +84,11 @@ spell/grammar results as warnings, not final proof.
      automatically wrong).
    * Run `find_unrecognized_words` ("unrecognized" = not recognized by the Giella
      analyzer, not automatically wrong).
-   * Run `check_purity_with_rules(text=..., lang="vro")` to scan the whole draft for
+   * Run `check_purity(text=..., lang="vro")` to scan the whole draft for
      word forms with Standard Estonian-looking endings ("flagged" = ending looks
      Estonian, not automatically wrong). This returns a slim, deduped list by
-     default; pass `detail=True` (or pass `words=[...]`) if you want the rule
-     and hint behind flagged items.
+     default; pass `detail=True` if you want the rule and hint behind flagged
+     items.
    * Build a list of suspicious tokens and phrases. Do not automatically change
      proper nouns, acronyms, foreign names, URLs, source names, or quoted titles
      just because they are unknown.
@@ -114,17 +114,16 @@ spell/grammar results as warnings, not final proof.
    to manual revision (step 6) — the manual revision and final read-through are
    judgment passes that cost no tool round-trips, so they always run; only the
    deep per-item tooling is skipped. When you do check several flagged tokens,
-   pass them **all in a single `analyze_word` or `lookup_word` call** rather than
+   pass them **all in a single `analyze_word` or `lookup_words` call** rather than
    making one call per word — these tools accept multiple words at once, and
    batching avoids unnecessary round-trips.
 
-   * `lookup_word` for dictionary lookup, especially single-word terms.
-   * `find_usage_examples` to check real Võro usage, preferring the source type
-     matching the genre: news → `newspaper_article`; encyclopedic → `wiki_article`;
-     spoken/dialect → `spoken_dialect_concordance`; literature →
-     `tei_literature`; PDF extraction → `pdf_extracted_text`. Aligned and parallel
-     translation material is intentionally unavailable. Set `max_snippet_chars`
-     lower for quick checks or higher when surrounding context matters.
+   * `lookup_words` for dictionary lookup, especially single-word terms.
+   * `find_word_combinations` to see which words are normally used together,
+     for example the right verb for a noun.
+   * `get_word_usage_examples` to check real usage and frequency, and
+     `search_corpus` for phrases. Set `max_snippet_chars` lower for quick checks
+     or higher when surrounding context matters.
    * `analyze_word` to check whether a form is morphologically recognized.
    * `generate_forms` when the lemma is known but the required inflected form is
      uncertain.
@@ -134,9 +133,8 @@ spell/grammar results as warnings, not final proof.
    * `suggest_correction` for a single bad-looking or unknown form; if an
      invalid form has `seen_in_word_bag`, treat it as attested but not
      automatically standard.
-   * `check_purity_with_rules(words=..., lang="vro")` for the in-depth check of
-     specific words or phrases you want rule IDs, severities, messages, and
-     hints for.
+   * `check_purity(text=..., detail=True)` for the rules and hints behind
+     specific words or phrases.
    * `spellcheck` for token-level and `grammar_check` for sentence-level
      warnings.
    * Treat all tool outputs as evidence and warnings, not absolute truth.

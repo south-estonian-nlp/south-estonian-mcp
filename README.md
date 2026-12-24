@@ -1,9 +1,9 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.svg" />
-  <source media="(prefers-color-scheme: light)" srcset="assets/banner-light.svg" />
-  <img src="assets/banner-dark.svg" alt="South Estonian MCP — Võro, Seto, Mulgi, Tartu, Leivu, Lutsi, Kraasna" width="100%" />
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/south-estonian-nlp/south-estonian-mcp/main/assets/banner-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/south-estonian-nlp/south-estonian-mcp/main/assets/banner-light.svg" />
+  <img src="https://raw.githubusercontent.com/south-estonian-nlp/south-estonian-mcp/main/assets/banner-dark.svg" alt="South Estonian MCP — Võro, Seto, Mulgi, Tartu, Leivu, Lutsi, Kraasna" width="100%" />
 </picture>
 
 <br />
@@ -14,9 +14,9 @@
   <a href="https://github.com/south-estonian-nlp/south-estonian-mcp/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/south-estonian-nlp/south-estonian-mcp/ci.yml?branch=main&style=flat-square&label=CI&labelColor=18181B" alt="CI Status" /></a>
   <a href="https://modelcontextprotocol.io"><img src="https://img.shields.io/badge/MCP-COMPATIBLE-D91C2B?style=flat-square&labelColor=18181B" alt="MCP Compatible" /></a>
   <a href="https://www.python.org/downloads/"><img src="https://img.shields.io/badge/PYTHON-3.11%2B-FAF8F4?style=flat-square&labelColor=18181B" alt="Python 3.11+" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/LICENSE-MIT-D91C2B?style=flat-square&labelColor=18181B" alt="MIT License" /></a>
-  <a href="https://huggingface.co/datasets/south-estonian-nlp/south-estonian-mcp-data"><img src="https://img.shields.io/badge/DATASET-HF%20v1-FAF8F4?style=flat-square&labelColor=18181B" alt="Dataset HF v1" /></a>
-  <a href="https://huggingface.co/south-estonian-nlp/south-estonian-giellalt"><img src="https://img.shields.io/badge/GIELLALT-v3.2%20FST-D91C2B?style=flat-square&labelColor=18181B" alt="GiellaLT v3.2 FST" /></a>
+  <a href="https://github.com/south-estonian-nlp/south-estonian-mcp/blob/main/LICENSE"><img src="https://img.shields.io/badge/LICENSE-MIT-D91C2B?style=flat-square&labelColor=18181B" alt="MIT License" /></a>
+  <a href="https://huggingface.co/datasets/south-estonian-nlp/south-estonian-mcp-data"><img src="https://img.shields.io/badge/DATASET-HF%20v1.1-FAF8F4?style=flat-square&labelColor=18181B" alt="Dataset HF v1.1" /></a>
+  <a href="https://huggingface.co/south-estonian-nlp/south-estonian-giellalt"><img src="https://img.shields.io/badge/GIELLALT-v3.2%20FST-D91C2B?style=flat-square&labelColor=18181B" alt="GiellaLT v3.5 FST" /></a>
   <a href="#quick-start"><img src="https://img.shields.io/badge/OFFLINE-NO%20API%20KEYS-FAF8F4?style=flat-square&labelColor=18181B" alt="Offline No API Keys" /></a>
 </p>
 
@@ -24,8 +24,8 @@
   <a href="#live-demos"><b>Live Demos</b></a> &nbsp;·&nbsp;
   <a href="#quick-start"><b>Quick Start</b></a> &nbsp;·&nbsp;
   <a href="#language-coverage"><b>Coverage</b></a> &nbsp;·&nbsp;
-  <a href="#mcp-tools--resources"><b>Tools (25+)</b></a> &nbsp;·&nbsp;
-  <a href="#optional-power-ups"><b>Power-Ups</b></a> &nbsp;·&nbsp;
+  <a href="#mcp-tools--resources"><b>Tools (25)</b></a> &nbsp;·&nbsp;
+  <a href="#hosting"><b>Hosting</b></a> &nbsp;·&nbsp;
   <a href="#datasets--licensing"><b>Datasets &amp; Licenses</b></a>
 </p>
 
@@ -41,14 +41,14 @@ Low-resource Finnic languages — **Võro, Seto, Mulgi, Tartu**, and the histori
 
 <div align="center">
 
-| **7** | **87,199** | **362,437** | **78,303** | **271,444** | **25+** |
+| **7** | **87,199** | **362,437** | **78,303** | **265,319** | **26** |
 | :---: | :---: | :---: | :---: | :---: | :---: |
 | South Estonian<br />Varieties | Dictionary<br />Entries | Attested Corpus<br />Sentences | Human Parallel<br />Pairs | LE-WordNet<br />Senses | Read-Only<br />MCP Tools |
 
 </div>
 
 > [!NOTE]
-> **Pre-1.0:** Tools and versioned Hugging Face dataset releases (`v1`, `giella-v3.2`) are actively improved over time. Pin `VRO_DATA_REV` if you need a fixed, reproducible snapshot.
+> **Pre-1.0:** Tools and versioned Hugging Face dataset releases (`v1.1`, `giella-v3.5`) are actively improved over time. Pin `VRO_DATA_REV` if you need a fixed, reproducible snapshot.
 
 ---
 
@@ -57,12 +57,12 @@ Low-resource Finnic languages — **Võro, Seto, Mulgi, Tartu**, and the histori
 <table>
   <tr>
     <td align="center" width="50%">
-      <img src="assets/modal-setup-claude-code-usage-example.gif" alt="South Estonian MCP in Claude Code" width="100%" />
+      <img src="https://raw.githubusercontent.com/south-estonian-nlp/south-estonian-mcp/main/assets/modal-setup-claude-code-usage-example.gif" alt="South Estonian MCP in Claude Code" width="100%" />
       <br />
       <sub><b>Claude Code + MCP</b> — Grounded lookup, corpus search &amp; proofing directly in your terminal</sub>
     </td>
     <td align="center" width="50%">
-      <img src="assets/chatgpt-using-mcp-example.gif" alt="South Estonian MCP in ChatGPT" width="100%" />
+      <img src="https://raw.githubusercontent.com/south-estonian-nlp/south-estonian-mcp/main/assets/chatgpt-using-mcp-example.gif" alt="South Estonian MCP in ChatGPT" width="100%" />
       <br />
       <sub><b>Remote MCP over HTTP (Modal)</b> — Connecting hosted South Estonian tools to ChatGPT</sub>
     </td>
@@ -76,7 +76,7 @@ Once connected, your assistant automatically chains the right linguistic tools i
 | Prompt | MCP Tool Chain |
 | :--- | :--- |
 | *"How do you say 'forest' or 'tomorrow' in Võro, Seto, and Mulgi, and show me real corpus examples?"* | `lookup_words` → `find_cognates` → `search_corpus` |
-| *"Check this Võro paragraph for Standard Estonian influence, copula agreement, and spelling."* | `lint_text` → `check_purity_with_rules` → `spellcheck` → `grammar_check` |
+| *"Check this Võro paragraph for Standard Estonian influence, copula agreement, and spelling."* | `lint_text` → `check_purity` → `spellcheck` → `grammar_check` |
 | *"Inflect the Võro noun `kiil` across singular and plural cases, and check the grammar guide for negation."* | `generate_paradigm` → `get_grammar_resource` |
 | *"Find synonyms, hypernyms, and human-translated sentences for `mõts` in Seto and Võro."* | `lookup_south_estonian_wordnet` → `get_south_estonian_wordnet_relations` → `search_parallel_examples` |
 
@@ -84,64 +84,68 @@ Once connected, your assistant automatically chains the right linguistic tools i
 
 ## Quick Start
 
-Requires **Python 3.11+**. The base install works **100% offline** with no API keys or GPU — giving you instant full-text search across 87k dictionary entries, 362k attested sentences, 78k human parallel pairs, **LE-WordNet v0.1.0** (271k senses for 70k concepts), 76 grammar guides, and language-specific Estonian leakage rules.
+Requires **Python 3.11+**, no API keys and no GPU.
 
 ```sh
-git clone https://github.com/south-estonian-nlp/south-estonian-mcp.git
-cd south-estonian-mcp
-make install
-make data                       # default: research edition from Hugging Face
-# VRO_DATA_EDITION=open make data  # licensed sources only, no website text (noncommercial)
-.venv/bin/south-estonian-mcp-check
+pip install south-estonian-mcp     # or: uv tool install south-estonian-mcp
+south-estonian-mcp setup           # dataset + GiellaLT files into ~/.cache/south-estonian-mcp
+south-estonian-mcp check           # what is installed
 ```
 
-> [!TIP]
-> Want finite-state morphology, paradigm generation, and spellchecking for **Võro, Seto, and Mulgi** right away? Run `make giella` to fetch the prebuilt **GiellaLT v3.2** runtime bundle from Hugging Face. On Debian/Ubuntu, `make setup` installs the GiellaLT system binaries too.
+`setup` downloads about 0.8 GB and uses about 3 GB of disk. `setup --edition open` leaves out website text of unknown licence; both editions are for **noncommercial use**. Set `VRO_DATA_DIR` to keep the files elsewhere.
+
+What comes from where:
+
+| Part | How it gets installed |
+| :--- | :--- |
+| Server, 76 grammar guides, leakage rules, language identification | inside the pip package |
+| Dictionaries, corpus, WordNet | `setup --data` |
+| Morphology and spelling (Võro, Seto, Mulgi) | `setup --giella`; runs in Python, no system packages needed |
+| Better spelling suggestions | optional system package `hfst-ospell` (in the Docker image) |
+| Grammar rules (Võro, Seto, Mulgi) | inside the pip package; they need the files from `setup --giella` |
+| Native Divvun checker in `grammar_check` | optional program `divvun-checker` (in the Docker image for Intel/AMD); `setup --giella` then fetches its rule files for Võro, Seto and Mulgi (190 MB). Without it, `grammar_check` uses the built-in rules |
+| Online translation (Neurotõlge) | nothing to install; sends the text to TartuNLP |
+| Offline translation | `pip install 'south-estonian-mcp[local-mt]'`, then `setup --mt` |
+| Search by meaning | `pip install 'south-estonian-mcp[semantic]'`, then `setup --semantic` |
+
+### Docker
+
+```sh
+docker build -t south-estonian-mcp https://github.com/south-estonian-nlp/south-estonian-mcp.git
+docker run --rm -v south-estonian-data:/data south-estonian-mcp setup
+claude mcp add south-estonian -- docker run --rm -i -v south-estonian-data:/data south-estonian-mcp
+```
+
+For an HTTP server on `http://localhost:8000/mcp`, clone the repository and run `docker compose run --rm mcp setup` and `docker compose up`. Build with `--build-arg EXTRAS=local-mt,semantic` for the optional models.
 
 ### Connect Your MCP Client
 
-#### Claude Code
 ```sh
-claude mcp add south-estonian -- "$PWD/.venv/bin/south-estonian-mcp"
+claude mcp add south-estonian -- south-estonian-mcp    # Claude Code
+codex mcp add south-estonian -- south-estonian-mcp     # Codex CLI
 ```
 
-#### Codex CLI
-```sh
-codex mcp add south-estonian -- "$PWD/.venv/bin/south-estonian-mcp"
-```
-
-#### Claude Desktop, Cursor, Windsurf, or Generic JSON Config
-Run `make local-url` to print a ready-to-paste `mcpServers` snippet pre-filled with your checkout path:
-
-<details>
-<summary><b>View example JSON configuration</b></summary>
+Claude Desktop, Cursor, Windsurf and other clients with a JSON config:
 
 ```json
-{
-  "mcpServers": {
-    "south-estonian": {
-      "command": "/absolute/path/to/south-estonian-mcp/.venv/bin/south-estonian-mcp",
-      "cwd": "/absolute/path/to/south-estonian-mcp"
-    }
-  }
-}
+{ "mcpServers": { "south-estonian": { "command": "south-estonian-mcp" } } }
 ```
 
-</details>
+If the client does not find the command, use the full path that `which south-estonian-mcp` prints.
 
 #### Hosted / Remote MCP (Serverless on Modal)
-Deploy a private stateless HTTP endpoint that **scales to zero on Modal's free tier** — ideal for ChatGPT, web clients, or shared teams. See [DEPLOY.md](DEPLOY.md).
+Deploy a private stateless HTTP endpoint that **scales to zero on Modal's free tier** — ideal for ChatGPT, web clients, or shared teams. See [DEPLOY.md](https://github.com/south-estonian-nlp/south-estonian-mcp/blob/main/DEPLOY.md).
 
 ---
 
 ## Language Coverage
 
-Coverage in the `v1` Hugging Face release (`south-estonian-nlp/south-estonian-mcp-data`) + `giella-v3.2` runtime bundle:
+Coverage in the `v1.1` Hugging Face release (`south-estonian-nlp/south-estonian-mcp-data`) + `giella-v3.5` runtime bundle:
 
-| Variety | Code | Dictionary &amp; WordNet | Attested Corpus | Parallel Pairs | Grammar &amp; Leakage Rules | GiellaLT v3.2 *(optional)* |
+| Variety | Code | Dictionary &amp; WordNet | Attested Corpus | Parallel Pairs | Grammar &amp; Leakage Rules | GiellaLT v3.5 *(optional)* |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Võro** | `vro` | ✅ Yes (148k WN senses) | ✅ Yes | ✅ Yes | ✅ Full guides + rules | ✅ Analyser, generator, speller, hyphenator |
-| **Seto** | `seto` | ✅ Yes (53k WN senses) | ✅ Yes | ✅ Yes | ✅ Full guides + rules | ✅ Analyser, generator, speller |
+| **Võro** | `vro` | ✅ Yes (144k WN senses) | ✅ Yes | ✅ Yes | ✅ Full guides + rules | ✅ Analyser, generator, speller, hyphenator |
+| **Seto** | `seto` | ✅ Yes (52k WN senses) | ✅ Yes | ✅ Yes | ✅ Full guides + rules | ✅ Analyser, generator, speller |
 | **Mulgi** | `mulgi` | ✅ Yes (49k WN senses) | ✅ Yes | ✅ Yes | ✅ Full guides + rules | ✅ Analyser, generator, speller |
 | **Tartu** | `tartu` | ✅ Yes (17.7k WN senses) | 📊 Word frequencies | — | ✅ Full guides + rules | — |
 | **Leivu** | `leivu` | ✅ Yes (971 WN senses) | — | — | ✅ Full guides + rules | — |
@@ -152,19 +156,21 @@ Coverage in the `v1` Hugging Face release (`south-estonian-nlp/south-estonian-mc
 
 ## MCP Tools & Resources
 
+Tools answer with compact JSON. Long answers are shortened to about 20,000 characters by leaving out whole results, never by cutting JSON; `_truncated` tells what was left out, and `max_chars` raises the limit. Source links are left out unless you pass `include_urls=true`; licences are in the [dataset card](https://huggingface.co/datasets/south-estonian-nlp/south-estonian-mcp-data).
+
 ### Tool Categories
 
 | Category | Tools | What They Do |
 | :--- | :--- | :--- |
-| **Lexicon &amp; WordNet** | `lookup_words`, `search_dictionary_semantic`, `find_cognates`, `lookup_south_estonian_wordnet`, `get_south_estonian_wordnet_relations` | Multi-variety dictionary lookup, hybrid/vector semantic search (`voyage-4-large` index), cross-variety cognate discovery, and LE-WordNet synsets/relations (antonyms, hypernyms, hyponyms). |
-| **Corpus &amp; Parallel** | `search_corpus`, `get_word_usage_examples`, `search_parallel_examples`, `word_exists_in_bag` | Attested real-world usage snippets with source attribution, human-translated bilingual pairs, and word frequency checks across all 7 varieties. |
-| **Purity &amp; Proofing** | `lint_text`, `check_purity_with_rules`, `find_unknown_words`, `find_unrecognized_words`, `count_text` | Detect Standard Estonian leakage (inflectional endings, lexical false friends), copula agreement checks, OOV scanning, and corpus attestation checks. |
-| **Morphology *(GiellaLT)*** | `analyze_word`, `generate_forms`, `generate_paradigm`, `suggest_correction`, `spellcheck`, `grammar_check` | Finite-state morphological analysis, full inflectional paradigms, ranked spelling suggestions, and sentence-level grammar diagnostics for Võro, Seto, and Mulgi. |
+| **Lexicon &amp; WordNet** | `lookup_words`, `search_dictionary_semantic`, `find_cognates`, `lookup_south_estonian_wordnet`, `get_south_estonian_wordnet_relations` | Multi-variety dictionary lookup (also by inflected form or older spelling), hybrid/vector semantic search (`voyage-4-large` index), cross-variety cognate discovery, and LE-WordNet synsets/relations (antonyms, hypernyms, hyponyms). |
+| **Corpus &amp; Parallel** | `search_corpus`, `get_word_usage_examples`, `find_word_combinations`, `search_parallel_examples`, `word_exists_in_bag` | Attested real-world usage snippets with source attribution, human-translated bilingual pairs, and word frequency checks across all 7 varieties. |
+| **Purity &amp; Proofing** | `lint_text`, `check_purity`, `find_unknown_words`, `find_unrecognized_words`, `count_text` | Find Standard Estonian words by combining ending rules, the GiellaLT analyser, Estonian vocabulary and language identification; grammar rules, OOV scanning, and corpus attestation checks. |
+| **Morphology *(GiellaLT)*** | `analyze_word`, `generate_forms`, `generate_paradigm`, `suggest_correction`, `spellcheck`, `grammar_check` | Finite-state morphological analysis, full inflectional paradigms, hyphenation, ranked spelling suggestions, and a sentence-level check with 27 mostly experimental grammar rules for Võro, Seto, and Mulgi. |
 | **Translation &amp; ID** | `translate_mt`, `classify_language` | Machine translation via TartuNLP Neurotõlge (or optional local offline MT) and variety classification across South Estonian languages. |
 | **References &amp; Health** | `get_grammar_resource`, `get_language_stats`, `check_setup` | Load curated Markdown grammar/orthography guides, inspect database statistics per language, and verify installed optional backends. |
 
 <details>
-<summary><b>Built-in MCP Resources (76 Markdown Guides) &amp; Legacy Aliases</b></summary>
+<summary><b>Built-in MCP Resources (76 Markdown Guides)</b></summary>
 
 #### MCP Resources
 Clients that support MCP Resources can directly read:
@@ -174,60 +180,14 @@ Clients that support MCP Resources can directly read:
 - `vro://guide/translator-prompt` — Step-by-step translator/post-editor workflow using these tools
 - `southestonian://language/{lang}/{topic}` — Standardized guides for all 7 varieties (`vro`, `seto`, `mulgi`, `tartu`, `leivu`, `lutsi`, `kraasna`) across topics: `overview`, `nouns`, `verbs`, `vocabulary`, `sources`, `guide`, `pronouns`, `comparison`, `numerals`, `inflection-tables`, `paradigms`
 
-#### Legacy Compatibility Aliases
-For backwards compatibility with earlier Võro-only workflows, the server also exposes: `lookup_word`, `find_usage_examples`, `lint_estonian_leakage`, `find_estonian_leakage`, `spellcheck_vro`, `grammar_check_vro`, and `translate_vro`.
-
 </details>
 
 ---
 
-## Optional Power-Ups
-
-The base install needs **nothing extra**. Add any of these modules when you want deeper linguistic or neural capabilities, then run `check_setup` to confirm what is active:
+## Hosting
 
 <details>
-<summary><b>1. GiellaLT v3.2 Morphology &amp; Proofing (Võro, Seto, Mulgi)</b></summary>
-
-Enables `analyze_word`, `generate_forms`, `generate_paradigm`, `suggest_correction`, `spellcheck`, and `grammar_check`:
-
-```sh
-make giella
-```
-
-Fetches the prebuilt experimental **GiellaLT v3.2** FSTs and `.zhfst` spellers from [`south-estonian-nlp/south-estonian-giellalt`](https://huggingface.co/south-estonian-nlp/south-estonian-giellalt) (GPL-3.0). Set `VRO_GIELLA_SHARE_DIR` to point to a custom bundle if you build your own with `make giella-build`.
-
-</details>
-
-<details>
-<summary><b>2. Hybrid Semantic Vector Search (Voyage-4-Large Index + Local Voyage-4-Nano Queries)</b></summary>
-
-Full-text search (FTS5) works out of the box. Both `v1` databases ship with **100% precomputed 512D Matryoshka `voyage-4-large` document vectors**. To embed queries locally offline (`search_dictionary_semantic` and `mode="hybrid"`), install the `semantic` extra and download the Apache-2.0 Voyage-4-Nano query encoder:
-
-```sh
-.venv/bin/pip install -e '.[semantic]'
-.venv/bin/hf download voyageai/voyage-4-nano \
-  --revision 433ece5e27a1611e9360dd7134ecaaf79fb3681d \
-  --local-dir models/voyage_4_nano
-```
-
-</details>
-
-<details>
-<summary><b>3. Local Language Classifier &amp; Offline Neural MT</b></summary>
-
-Install optional extras and place compatible checkpoints in `VRO_MODELS_DIR` (defaults to `models/`):
-
-```sh
-.venv/bin/pip install -e '.[classifier]'
-.venv/bin/pip install -e '.[local-mt]'
-```
-
-`translate_mt` uses **TartuNLP Neurotõlge** by default for supported Võro directions, and can route to local models for offline translation and Seto transfer.
-
-</details>
-
-<details>
-<summary><b>4. Serverless Hosting on Modal (Free Tier Friendly)</b></summary>
+<summary><b>Serverless Hosting on Modal (Free Tier Friendly)</b></summary>
 
 Host your own private, unguessable-URL MCP server on Modal that scales to zero when idle:
 
@@ -235,7 +195,7 @@ Host your own private, unguessable-URL MCP server on Modal that scales to zero w
 make deploy-release
 ```
 
-See [DEPLOY.md](DEPLOY.md) for Modal volume hydration, secret management, and dataset edition selection, and [RELEASING.md](RELEASING.md) for dataset build pipelines.
+See [DEPLOY.md](https://github.com/south-estonian-nlp/south-estonian-mcp/blob/main/DEPLOY.md) for Modal volume hydration, secret management, and dataset edition selection, and [RELEASING.md](https://github.com/south-estonian-nlp/south-estonian-mcp/blob/main/RELEASING.md) for dataset build pipelines.
 
 </details>
 
@@ -243,26 +203,28 @@ See [DEPLOY.md](DEPLOY.md) for Modal volume hydration, secret management, and da
 
 ## Datasets & Licensing
 
-Two `v1` dataset editions are hosted on Hugging Face ([`south-estonian-nlp/south-estonian-mcp-data`](https://huggingface.co/datasets/south-estonian-nlp/south-estonian-mcp-data)). **Both are for noncommercial use**, because they include SMUGRI-4 material under CC BY-NC-SA 4.0. `research` also includes text captured from websites, which keeps its own source terms. Every corpus text, translation and definition has a vector for semantic search.
+Two `v1.1` dataset editions are hosted on Hugging Face ([`south-estonian-nlp/south-estonian-mcp-data`](https://huggingface.co/datasets/south-estonian-nlp/south-estonian-mcp-data)). **Both are for noncommercial use**, because they include SMUGRI-4 material under CC BY-NC-SA 4.0. `research` also includes text captured from websites, which keeps its own source terms. Every corpus text, translation and definition has a vector for semantic search.
 
 | Component | Edition / Tag | Scope &amp; Terms | Notes |
 | :--- | :---: | :---: | :--- |
-| **Project Code** | `v0.2.0` | **MIT** | Python server, scripts, docs, tests, Modal app ([LICENSE](LICENSE)) |
-| **Open Dataset** | `v1` / `open` | **Noncommercial** *(open licences incl. CC BY-NC-SA 4.0)* | 87,199 dict entries, 354,704 sentences, 77,462 human parallel pairs, `voyage-4-large` vectors. No scraped website text. Install: `VRO_DATA_EDITION=open make data` |
-| **Research Dataset** *(default)* | `v1` / `research` | **Noncommercial research only** | The open dataset plus 24 captured website sources whose reuse terms are unknown: 87,199 dict entries, 362,437 sentences, 78,303 human parallel pairs, `voyage-4-large` vectors |
-| **South Estonian WordNet** | `LE-WordNet v0.1.0` | **CC BY 4.0** *(source dictionaries keep their own terms)* | Bundled `lewn-public.xml`: 271,444 senses for 70,620 concepts, linked to Estonian Wordnet 2.7.0 &amp; Open English WordNet / CILI |
-| **GiellaLT Runtime** | `giella-v3.2` | **GPL-3.0** | Separate optional FST/speller bundle for Võro, Seto, and Mulgi ([GiellaLT](https://giellalt.github.io/)) |
+| **Project Code** | `v0.2.0` | **MIT** | Python server, scripts, docs, tests, Modal app ([LICENSE](https://github.com/south-estonian-nlp/south-estonian-mcp/blob/main/LICENSE)) |
+| **Open Dataset** | `v1.1` / `open` | **Noncommercial** *(open licences incl. CC BY-NC-SA 4.0)* | 87,199 dict entries, 354,704 sentences, 77,462 human parallel pairs, `voyage-4-large` vectors. No scraped website text. Install: `south-estonian-mcp setup --edition open` |
+| **Research Dataset** *(default)* | `v1.1` / `research` | **Noncommercial research only** | The open dataset plus 24 captured website sources whose reuse terms are unknown: 87,199 dict entries, 362,437 sentences, 78,303 human parallel pairs, `voyage-4-large` vectors |
+| **South Estonian WordNet** | `LE-WordNet v0.1.1` | **CC BY 4.0** *(source dictionaries keep their own terms)* | Bundled `lewn-public.xml`: 265,319 senses for 64,882 concepts, linked to Estonian Wordnet 2.7.0 &amp; Open English WordNet / CILI |
+| **GiellaLT Runtime** | `giella-v3.5` | **GPL-3.0** | Separate optional FST/speller bundle for Võro, Seto, and Mulgi ([GiellaLT](https://giellalt.github.io/)) |
 
 For full source-level attribution, license evidence, and build audits, see:
-- [Coverage &amp; License Audit](docs/public-data-audit.md)
-- [Source Manifest](src/vro_mcp/sources-public.json)
-- [Third-Party Notices](NOTICE.md)
+- [Coverage &amp; License Audit](https://github.com/south-estonian-nlp/south-estonian-mcp/blob/main/docs/public-data-audit.md)
+- [Source Manifest](https://github.com/south-estonian-nlp/south-estonian-mcp/blob/main/src/vro_mcp/sources-public.json)
+- [Third-Party Notices](https://github.com/south-estonian-nlp/south-estonian-mcp/blob/main/NOTICE.md)
 
 ---
 
 ## Development & Testing
 
 ```sh
+git clone https://github.com/south-estonian-nlp/south-estonian-mcp.git && cd south-estonian-mcp
+make install data giella    # files go to data/ in the checkout
 .venv/bin/pip install -e '.[dev]'
 make test
 ```

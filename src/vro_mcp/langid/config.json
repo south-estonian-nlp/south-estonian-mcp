@@ -1,0 +1,33 @@
+{
+  "labels": [
+    "et",
+    "vro",
+    "seto",
+    "mulgi",
+    "tartu",
+    "lutsi",
+    "leivu",
+    "kraasna",
+    "old_south_estonian",
+    "en",
+    "fi",
+    "de",
+    "ru",
+    "ar",
+    "zh",
+    "es",
+    "lv",
+    "lt",
+    "no",
+    "fr",
+    "sv",
+    "uk",
+    "hu",
+    "other"
+  ],
+  "buckets": 65536,
+  "dim": 48,
+  "hidden": 96,
+  "scale": 0.008368066512048244,
+  "temperature": 1.45
+}

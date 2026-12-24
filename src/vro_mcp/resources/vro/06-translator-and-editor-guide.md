@@ -15,7 +15,7 @@ Produce idiomatic, grammatically consistent Võro text (practical Võro Institut
 4. **Preserve postposed negation:** Never drop `-aiq`, `-õi`, `-õs`, `-as` on negated verbs (`võta-aiq`, `olõ-õs`).
 
 ## Recommended MCP Tool Workflow for Võro
-1. **Orient & Plan:** Call `get_translation_guide("vro")`, `get_grammar_resource("vro", "verbs")`, and `get_grammar_resource("vro", "vocabulary")`.
+1. **Orient & Plan:** Call `get_grammar_resource("vro", "guide")`, `get_grammar_resource("vro", "verbs")`, and `get_grammar_resource("vro", "vocabulary")`.
 2. **Drafting / MT Aid:**
    - Offline MT: `translate_mt(text, source_lang="et"|"en"|"vro", target_lang="vro"|"et"|"en")`.
    - Parallel & Corpus Precedents: `search_parallel_examples(query, lang="vro", mode="hybrid", origin_filter="human")` and `search_corpus(query, lang="vro", mode="hybrid")`.
@@ -24,7 +24,7 @@ Produce idiomatic, grammatically consistent Võro text (practical Võro Institut
    - Morphology: `analyze_word(words)` and `generate_forms(lemma, tags)` (GiellaLT FST for Võro!).
    - Usage attestation: `get_word_usage_examples(words, lang="vro")` or `word_exists_in_bag(words)`.
 4. **Quality & Purity Gate (Mandatory before Final Output):**
-   - Scan full draft: `check_purity_with_rules(text=draft, lang="vro")` (add `detail=True` or pass `words=[...]` for rule hints).
+   - Scan full draft: `check_purity(text=draft, lang="vro")` (add `detail=True` for hints).
    - Optional GiellaLT checks: `spellcheck(draft, lang="vro")`, `grammar_check(draft, lang="vro")`, `find_unrecognized_words(draft, lang="vro")`.
    - Dialect sanity check: `classify_language(draft, source_lang_prior="vro")` to ensure text registers cleanly as `vro`, not `et`.
    - Word/char budget: `count_text(draft)`.

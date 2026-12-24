@@ -36,12 +36,17 @@ if [[ "$SKIP_APT" != "1" ]]; then
     hfst hfst-ospell cg3 divvun-gramcheck perl gawk bash
 fi
 
+python3 -m venv "$ROOT/.venv"
+"$ROOT/.venv/bin/pip" install -U pip
+"$ROOT/.venv/bin/pip" install -e "$ROOT"
+
+mkdir -p "$ROOT/data"  # a data/ folder in the checkout is used instead of ~/.cache
 if [[ ! -r "$ROOT/data/south_estonian_public.db" ]]; then
   if [[ "$SKIP_DATA_FETCH" == "1" ]]; then
     echo "SQLite datasets are missing and SKIP_DATA_FETCH=1; aborting." >&2
     exit 1
   fi
-  "$ROOT/scripts/fetch_data.sh"
+  "$ROOT/.venv/bin/south-estonian-mcp" setup --data
 fi
 
 
@@ -51,13 +56,10 @@ if [[ ! -r "$ROOT/data/giella-share/giella/vro/analyser-gt-desc.hfstol" ]]; then
   elif [[ "$GIELLA_FROM_SOURCE" == "1" ]]; then
     "$ROOT/scripts/install_giella_artifacts.sh"
   else
-    "$ROOT/scripts/fetch_giella.sh"
+    "$ROOT/.venv/bin/south-estonian-mcp" setup --giella
   fi
 fi
 
-python3 -m venv "$ROOT/.venv"
-"$ROOT/.venv/bin/pip" install -U pip
-"$ROOT/.venv/bin/pip" install -e "$ROOT"
 
 "$ROOT/.venv/bin/south-estonian-mcp-check" || true
 

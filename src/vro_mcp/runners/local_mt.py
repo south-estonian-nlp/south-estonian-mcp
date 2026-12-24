@@ -106,7 +106,7 @@ class SmugriMTRunner:
             if not (self.model_dir / "model.safetensors").exists():
                 raise FileNotFoundError(
                     f"Local SMUGRI fp16 model not found at {self.model_dir}. "
-                    "Run scripts/bundle_models.py first."
+                    "Run `south-estonian-mcp setup --mt` first."
                 )
             os.environ.setdefault("HF_HUB_OFFLINE", "1")
             os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
@@ -123,16 +123,16 @@ class SmugriMTRunner:
                 )
 
             tok = M2M100Tokenizer.from_pretrained(str(self.model_dir), local_files_only=True)
-            for token in tok.additional_special_tokens:
-                if token.startswith("__") and token.endswith("__"):
-                    lang = token[2:-2]
-                    token_id = tok.convert_tokens_to_ids(token)
-                    tok.lang_code_to_token[lang] = token
-                    tok.lang_code_to_id[lang] = token_id
-                    tok.lang_token_to_id[token] = token_id
-                    tok.id_to_lang_token[token_id] = token
-            if "vro" not in tok.lang_code_to_id:
-                raise RuntimeError("Local SMUGRI tokenizer is missing __vro__ token mapping.")
+            # The model was trained with the four added languages after M2M100's
+            # eight reserved ids, but newer Transformers versions number them
+            # directly after the built-in languages. Use the trained ids.
+            base = len(tok.encoder) + 100 + tok.num_madeup_words
+            for offset, lang in enumerate(("liv", "sma", "sme", "vro")):
+                token, token_id = f"__{lang}__", base + offset
+                tok.lang_code_to_token[lang] = token
+                tok.lang_code_to_id[lang] = token_id
+                tok.lang_token_to_id[token] = token_id
+                tok.id_to_lang_token[token_id] = token
 
             dtype = torch.float16 if device != "cpu" else torch.float32
             model = M2M100ForConditionalGeneration.from_pretrained(

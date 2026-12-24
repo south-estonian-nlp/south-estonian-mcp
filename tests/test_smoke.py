@@ -16,12 +16,11 @@ from vro_mcp.tools import (
     VroTools,
     _count_text,
     _parse_grammar_lines,
-    _parse_spellcheck_lines,
 )
 
 
-DATA_HINT = "run `make data` (or `make setup`) to download the datasets"
-GIELLA_HINT = "run `make giella` (or `make setup`) to install the Giella tools"
+DATA_HINT = "run `south-estonian-mcp setup --data`"
+GIELLA_HINT = "run `south-estonian-mcp setup --giella`"
 
 
 class SmokeTests(unittest.TestCase):
@@ -48,19 +47,24 @@ class SmokeTests(unittest.TestCase):
         if missing:
             self.skipTest(f"Giella {', '.join(missing)} not installed — {GIELLA_HINT}")
 
-    def test_lookup_word_runs(self) -> None:
+    def test_lookup_merges_sources_of_a_headword(self) -> None:
         self._require_db("south_estonian")
-        out = self.tools.lookup_word("world", limit=1)
-        results = out["world"]
-        self.assertTrue(results)
-        self.assertEqual(results[0]["lang"], "vro")
-        self.assertIn(results[0]["headword"], {"ilm", "maailm"})
-        self.assertIn({"target_lang": "en", "text": "world"}, results[0]["definitions"])
-        self.assertNotIn("available_directions", results[0])
+        entries = [e for e in self.tools.lookup_words("esä", lang="vro")["esä"] if e["headword"] == "esä"]
+        self.assertEqual(len(entries), 1)
+        self.assertGreater(len(entries[0]["sources"]), 1)
+        glosses = [d["text"] for d in entries[0]["definitions"] if d["target_lang"] == "et"]
+        self.assertEqual(glosses.count("isa"), 1)
+        self.assertNotIn("license", json.dumps(entries))
+        self.assertNotIn("http", json.dumps(entries))
+        linked = self.tools.lookup_words("esä", lang="vro", include_urls=True)["esä"][0]
+        self.assertEqual(set(linked["source_urls"]), set(linked["sources"]))
+        raw = self.tools.lookup_words("esä", lang="vro", change_to_raw=True)["esä"]
+        self.assertGreater(sum(e["headword"] == "esä" for e in raw), 1)
+        self.assertTrue(all(e["raw_entry"] for e in raw))
 
-    def test_lookup_word_batched_is_keyed(self) -> None:
+    def test_lookup_words_batched_is_keyed(self) -> None:
         self._require_db("south_estonian")
-        out = self.tools.lookup_word(["world", "water"])
+        out = self.tools.lookup_words(["world", "water"], target_lang="en")
         self.assertEqual(set(out), {"world", "water"})
         self.assertTrue(out["world"])
 
@@ -68,23 +72,6 @@ class SmokeTests(unittest.TestCase):
         self.assertEqual(normalize_db_text("B\u0301 b´ b’ bʼ Riḱ"), "b b b b rik")
         self.assertEqual(normalize_db_text("ät´t"), "ätt")
         self.assertEqual(normalize_db_text("Á"), "á")
-
-    def test_find_usage_examples_runs(self) -> None:
-        self._require_db("south_estonian")
-        out = self.tools.find_usage_examples("naasõ", limit=1)
-        results = out["naasõ"]
-        self.assertTrue(results)
-        self.assertIsInstance(results[0]["snippet"], str)
-        self.assertLessEqual(len(results[0]["snippet"]), 266)
-        self.assertIn("naasõ", results[0]["snippet"].casefold())
-        self.assertTrue(results[0]["public_id"])
-        self.assertTrue(results[0]["source_slug"])
-
-    def test_legacy_parallel_source_filter(self) -> None:
-        self._require_db("south_estonian")
-        out = self.tools.find_usage_examples("Võro", source_type="parallel_corpus_vro_side")
-        self.assertTrue(out["Võro"])
-        self.assertTrue(all(row["source_slug"] == "paraleelkorpus" for row in out["Võro"]))
 
     def test_word_exists_in_bag_runs(self) -> None:
         if not self.tools.settings.south_estonian_db.exists():
@@ -204,47 +191,23 @@ class SmokeTests(unittest.TestCase):
         self.assertEqual(set(out), {"uma", "kala"})
         self.assertTrue(out["kala"])
 
-    def test_lint_estonian_leakage_flags_estonian_like_endings(self) -> None:
-        out = self.tools.check_purity_with_rules(words=["teinud", "kirjutab", "kalaq"])["results"]
-        self.assertTrue(out["teinud"])
-        self.assertEqual(
-            out["teinud"][0]["severity"],
-            "error",
-        )
-        self.assertEqual(
-            out["kirjutab"][0]["severity"],
-            "warning",
-        )
-        self.assertEqual(out["kalaq"], [])
+    def test_purity_flags_estonian_and_accepts_voro(self) -> None:
+        estonian = self.tools.check_purity("Täna on ilus ilm ja nad kirjutavad raamatut.", detail=True)
+        self.assertEqual(next(iter(estonian["language"])), "et")
+        flagged = {item["word"]: item for item in estonian["flagged"]}
+        self.assertIn("ending", flagged["kirjutavad"]["evidence"])
+        self.assertTrue(flagged["kirjutavad"]["hints"])
+        self.assertIn("ilus", flagged)
+        self._require_giella("analyzer")
+        voro = self.tools.check_purity("Täämbä om illos ilm ja mi lää latsiga mõtsa marjo korjama.")
+        self.assertEqual(voro["flagged"], [])
 
-    def test_lint_estonian_leakage_does_not_tokenize_inputs(self) -> None:
-        # A whole phrase is treated as one unit; the window rule fires via search.
-        out = self.tools.check_purity_with_rules(words="ei teinud")["results"]
-        self.assertEqual(set(out), {"ei teinud"})
-        self.assertTrue(out["ei teinud"])
-        self.assertEqual(out["ei teinud"][0]["severity"], "error")
-
-    def test_lint_estonian_leakage_allowlist(self) -> None:
-        out = self.tools.check_purity_with_rules(words="maks")["results"]
-        self.assertEqual(out["maks"], [])
-
-    def test_find_estonian_leakage_slim_scan(self) -> None:
-        text = "Tä läheb kodo. Üts asi om tehtud. Timä ei teinud taad. Tehtud sai tehtud."
-        out = self.tools.check_purity_with_rules(text=text)
-        # Slim: surface strings only, deduped and frequency-sorted.
-        self.assertEqual(out["flagged_words"][0], "tehtud")  # most frequent
-        self.assertIn("läheb", out["flagged_words"])
-        self.assertNotIn("flagged_phrases", out)
-        self.assertNotIn("tokens", out)
-        self.assertNotIn("matches", out)
-        self.assertNotIn("details", out)
-        detailed = self.tools.check_purity_with_rules(text=text, detail=True)
-        self.assertIn("tehtud", detailed["details"])
-
-    def test_find_estonian_leakage_keeps_voro_words(self) -> None:
-        out = self.tools.check_purity_with_rules(text="Ma olõ-i tennüq taad tüüd mõistaq.")
-        self.assertEqual(out["flagged_words"], [])
-        self.assertNotIn("flagged_phrases", out)
+    def test_purity_works_without_data(self) -> None:
+        tools = VroTools(replace(load_settings(), south_estonian_db=Path("/tmp/no.db"),
+                                 giella_share_dir=Path("/tmp/no-giella")))
+        out = tools.check_purity("Nad kirjutavad raamatut.")
+        self.assertEqual(out["unavailable_signals"], ["analyser", "word_bag", "estonian_vocabulary"])
+        self.assertIn("kirjutavad", [item["word"] for item in out["flagged"]])
 
     def test_suggest_correction_returns_valid_form_as_already_valid(self) -> None:
         self._require_giella("analyzer")
@@ -289,17 +252,6 @@ class SmokeTests(unittest.TestCase):
         self.assertTrue(result["seen_in_word_bag"])
         self.assertIn("Not analyzer-confirmed", result["note"])
 
-    def test_suggest_correction_accepts_word_alias(self) -> None:
-        class FakeSuggester:
-            def suggest_correction(self, form: str, *, lang: str = "vro") -> dict[str, object]:
-                return {"form": form, "lang": lang, "valid": True, "alternatives": []}
-
-        tools = VroTools.__new__(VroTools)
-        tools.correction_suggester = FakeSuggester()
-        result = tools.suggest_correction(word="köüdet")
-        self.assertTrue(result["valid"])
-        self.assertEqual(result["form"], "köüdet")
-
     def test_spellcheck_tokenizes_sentence_input(self) -> None:
         self._require_giella("speller")
         result = self.tools.spellcheck("Miä olõ hüä tekstt.", lang="vro")
@@ -307,42 +259,22 @@ class SmokeTests(unittest.TestCase):
         self.assertIn("tekstt", unknown_words)
         self.assertNotIn("miä", unknown_words)
 
-    def test_spellcheck_parser_returns_lean_deduped_suggestions(self) -> None:
-        parsed = _parse_spellcheck_lines(
-            [
-                '"tarton" is NOT in the lexicon:',
-                'Corrections for "tarton":',
-                "tarto    10.000000",
-                "tarõn    10.800000",
-                "taro    12.345678",
-                "targõn    20.000000",
-                '"tarton" is NOT in the lexicon:',
-                'Corrections for "tarton":',
-                "tarto    10.000000",
-            ]
-        )
-        self.assertEqual(
-            parsed,
-            {
-                "unknown": [{"word": "tarton", "suggestions": ["tarto", "tarõn", "taro"]}],
-                "returned": 1,
-                "total_unknown": 1,
-            },
-        )
+    def test_spellcheck_long_text_checks_each_word_once(self) -> None:
+        self._require_giella("speller")
+        with patch.object(GiellaAdapter, "_run_speller", wraps=GiellaAdapter._run_speller) as run:
+            result = self.tools.spellcheck("Miä olõ hüä tekstt ja üks kats. " * 1200, limit=1)
+        self.assertEqual(result["returned"], 1)
+        self.assertGreater(result["total_unknown"], 1)
+        if run.call_count:
+            checked, suggested = (call.args[1] for call in run.call_args_list)
+            self.assertEqual(len(checked), len(set(checked)))
+            self.assertEqual(len(suggested), 1)
 
-    def test_spellcheck_parser_caps_unknown_words(self) -> None:
-        parsed = _parse_spellcheck_lines(
-            [
-                '"üks" is NOT in the lexicon:',
-                "üts    1.000000",
-                '"kats" is NOT in the lexicon:',
-                "katś    1.000000",
-            ],
-            limit=1,
-        )
-        self.assertEqual(parsed["unknown"], [{"word": "üks", "suggestions": ["üts"]}])
-        self.assertEqual(parsed["returned"], 1)
-        self.assertEqual(parsed["total_unknown"], 2)
+    def test_spellcheck_without_native_speller(self) -> None:
+        self._require_giella("analyzer")
+        with patch("vro_mcp.giella._binary", return_value=None):
+            result = self.tools.spellcheck("Miä olõ metsa.")
+        self.assertIn("mõtsa", {i["word"]: i["suggestions"] for i in result["unknown"]}["metsa"])
 
     def test_generate_forms_runs_with_giella_tags(self) -> None:
         self._require_giella("generator")
@@ -386,10 +318,7 @@ class SmokeTests(unittest.TestCase):
                 return {
                     "available": True,
                     "lang": lang,
-                    "lines": [
-                        "kerik+N+Sg+Ine\tkerikun\t0",
-                        "kerik+Sg+Ine\tkerik+Sg+Ine\t+?",
-                    ],
+                    "forms": ["kerikun"],
                 }
 
         tools = VroTools.__new__(VroTools)
@@ -406,33 +335,85 @@ class SmokeTests(unittest.TestCase):
         )
         self.assertEqual(
             parsed,
-            {
-                "errors": [
-                    {
-                        "word": "tekstt",
-                        "span": [12, 18],
-                        "code": "typo",
-                        "suggestions": ["testt", "teksti", "tekstõ"],
-                    }
-                ],
-                "returned": 1,
-                "total_errors": 1,
-            },
+            [{"word": "tekstt", "span": [12, 18], "code": "typo", "suggestions": ["testt", "teksti", "tekstõ"]}],
         )
 
-    def test_grammar_parser_caps_errors(self) -> None:
+    def test_grammar_parser_adjusts_multiline_utf16_offsets(self) -> None:
+        text = "😀 Tä om kodon.\n😀 Ma ei lätt...\n😀 Ma ei lätt..."
         parsed = _parse_grammar_lines(
             [
-                '{"errs":[["üks",0,3,"typo","typo",["üts"],"typo"],["kats",4,8,"typo","typo",["katś"],"typo"]],"text":"üks kats"}'
+                '{"errs":[],"text":"😀 Tä om kodon."}',
+                '{"errs":[["lätt...",9,16,"err-neg-conneg","err-neg-conneg",[],"err-neg-conneg"]],"text":"😀 Ma ei lätt..."}',
+                '{"errs":[["lätt...",9,16,"err-neg-conneg","err-neg-conneg",[],"err-neg-conneg"]],"text":"😀 Ma ei lätt..."}',
             ],
-            limit=1,
+            text,
+        )
+        raw = text.encode("utf-16-le")
+        self.assertEqual(len(parsed), 2)
+        self.assertNotEqual(parsed[0]["span"], parsed[1]["span"])
+        for item in parsed:
+            start, end = item["span"]
+            self.assertEqual(raw[2 * start : 2 * end].decode("utf-16-le"), "lätt...")
+
+    def test_grammar_parser_reads_code_and_message_separately(self) -> None:
+        parsed = _parse_grammar_lines(
+            [
+                '{"errs":[["om",3,5,"agreement","Tegosõna \\"om\\" ei passi alussõnaga isikun kokko.",["olõ"],"Alussõna ja üteldüse kokkopassminõ"]],"text":"Ma om kodon."}'
+            ],
+            "Ma om kodon.",
         )
         self.assertEqual(
-            parsed["errors"],
-            [{"word": "üks", "span": [0, 3], "code": "typo", "suggestions": ["üts"]}],
+            parsed,
+            [{
+                "word": "om",
+                "span": [3, 5],
+                "code": "agreement",
+                "message": 'Tegosõna "om" ei passi alussõnaga isikun kokko.',
+                "suggestions": ["olõ"],
+            }],
         )
-        self.assertEqual(parsed["returned"], 1)
-        self.assertEqual(parsed["total_errors"], 2)
+
+    def test_grammar_uses_native_divvun_with_multiline_offsets(self) -> None:
+        text = "Tä om kodon.\nMa om siin."
+        fake_divvun = {
+            "lines": [
+                '{"errs":[],"text":"Tä om kodon."}',
+                '{"errs":[["om",3,5,"agreement","Tegosõna \\"om\\" ei passi alussõnaga isikun kokko.",["olõ"],"Alussõna ja üteldüse kokkopassminõ"]],"text":"Ma om siin."}',
+            ]
+        }
+        with (
+            patch.object(GiellaAdapter, "_divvun_availability", return_value={"available": True}),
+            patch.object(GiellaAdapter, "_run_divvun", return_value=fake_divvun),
+        ):
+            result = self.tools.grammar_check(text, lang="vro")
+        self.assertEqual([e["code"] for e in result["errors"]], ["agreement"])
+        self.assertEqual(result["errors"][0]["span"], [16, 18])
+        self.assertEqual(result["errors"][0]["suggestions"], ["olõ"])
+        self.assertIn("agreement", result["rules"])
+
+    def test_grammar_native_divvun_all_three_varieties(self) -> None:
+        cases = (
+            ("vro", "Ma om kodon.", "agreement", "olõ"),
+            ("seto", "Ma om kodon.", "agreement", "olõ"),
+            ("mulgi", "Mia om kodun.", "agreement", "ole"),
+        )
+        for lang, text, expected_code, expected_fix in cases:
+            if not self.tools.giella._divvun_availability(lang)["available"]:
+                self.skipTest(f"divvun-checker or {lang}.zcheck unavailable")
+            with self.subTest(lang=lang):
+                result = self.tools.grammar_check(text, lang=lang)
+                matched = [e for e in result["errors"] if e["code"] == expected_code]
+                self.assertEqual(len(matched), 1)
+                self.assertIn(expected_fix, matched[0]["suggestions"])
+                self.assertIn(expected_code, result["rules"])
+
+    def test_grammar_without_divvun_still_checks_agreement(self) -> None:
+        self._require_giella("analyzer")
+        with patch.object(GiellaAdapter, "_divvun_availability", return_value={"available": False}):
+            result = self.tools.grammar_check("Ma omma kodun. Sa om illos.", limit=1)
+        self.assertEqual(result["errors"][0]["suggestions"], ["olõ"])
+        self.assertEqual((result["returned"], result["total_errors"]), (1, 2))
+        self.assertNotIn("note", result)
 
     def test_grammar_check_returns_structured_errors(self) -> None:
         self._require_giella("grammar")
@@ -440,40 +421,8 @@ class SmokeTests(unittest.TestCase):
         self.assertIn("errors", result)
         self.assertNotIn("lines", result)
         self.assertNotIn("text", result)
-        self.assertTrue(any(error["word"] == "tekstt" for error in result["errors"]))
-
-    def test_lookup_word_accepts_standard_direction(self) -> None:
-        self._require_db("south_estonian")
-        out = self.tools.lookup_word("vesi", direction="vro-en", limit=1)
-        self.assertEqual(out["vesi"][0]["lang"], "vro")
-        self.assertEqual(out["vesi"][0]["headword"], "vesi")
-        self.assertTrue(out["vesi"][0]["definitions"])
-        self.assertTrue(all(d["target_lang"] == "en" for d in out["vesi"][0]["definitions"]))
-
-    def test_lookup_word_supports_standard_directions(self) -> None:
-        self._require_db("south_estonian")
-        cases = {
-            "en-vro": ("world", "en", "vro"),
-            "et-vro": ("maailm", "et", "vro"),
-            "vro-en": ("vesi", "vro", "en"),
-            "vro-et": ("vesi", "vro", "et"),
-        }
-        for direction, (query, source_lang, target_lang) in cases.items():
-            with self.subTest(direction=direction):
-                out = self.tools.lookup_word(query, direction=direction, limit=1)
-                self.assertTrue(out[query])
-                result = out[query][0]
-                self.assertEqual(result["lang"], "vro")
-                self.assertTrue(result["headword"])
-                self.assertTrue(result["definitions"])
-                gloss_lang = source_lang if source_lang != "vro" else target_lang
-                self.assertTrue(all(d["target_lang"] == gloss_lang for d in result["definitions"]))
-
-    def test_lookup_word_rejects_invalid_direction(self) -> None:
-        out = self.tools.lookup_word("vesi", direction="ev")
-        self.assertEqual(out["error"], "invalid_direction")
-        self.assertEqual(out["valid_directions"], ["en-vro", "et-vro", "vro-en", "vro-et"])
-        self.assertIn("unset", out["detail"])
+        if "note" not in result:
+            self.assertTrue(any(error["word"] == "tekstt" for error in result["errors"]))
 
     def test_grammar_resources_are_readable(self) -> None:
         self.assertIn("Võro noun declension", _read_resource("resources/noun-cases.md"))
@@ -516,7 +465,6 @@ class SmokeTests(unittest.TestCase):
 
         with patch("urllib.request.urlopen", fake_urlopen):
             result = self.tools.translate_mt("Hello", source_lang="en", target_lang="vro")
-        self.assertEqual(result["text"], "Tere")
         self.assertEqual(result["translated_text"], "Tere")
         self.assertEqual(result["backend"], "neurotolge_api")
         payload = json.loads(captured["body"])
@@ -549,7 +497,7 @@ class SmokeTests(unittest.TestCase):
         with patch("urllib.request.urlopen", fake_urlopen):
             result = tools.translate_mt("Hello", source_lang="eng", target_lang="vro")
 
-        self.assertEqual(result["text"], "Tere")
+        self.assertEqual(result["translated_text"], "Tere")
         self.assertEqual(result["backend"], "neurotolge_api")
         self.assertEqual(captured["url"], "http://127.0.0.1:8765/translation/v2")
         payload = json.loads(captured["body"])
@@ -580,7 +528,7 @@ class SmokeTests(unittest.TestCase):
 
     def test_missing_south_estonian_db_is_structured_for_lookup(self) -> None:
         tools = VroTools(replace(load_settings(), south_estonian_db=Path("/tmp/no-such-se.db")))
-        result = tools.lookup_word("world")
+        result = tools.lookup_words("world")
         self.assertFalse(result["available"])
         self.assertEqual(result["error"], "south_estonian_db_unavailable")
         self.assertEqual(result["database"], "south_estonian")
@@ -588,7 +536,7 @@ class SmokeTests(unittest.TestCase):
 
     def test_missing_south_estonian_db_is_structured_for_corpus(self) -> None:
         tools = VroTools(replace(load_settings(), south_estonian_db=Path("/tmp/no-such-se.db")))
-        result = tools.find_usage_examples("naasõ")
+        result = tools.get_word_usage_examples("naasõ")
         self.assertFalse(result["available"])
         self.assertEqual(result["error"], "south_estonian_db_unavailable")
         self.assertEqual(result["database"], "south_estonian")

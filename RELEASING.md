@@ -31,10 +31,20 @@ as `data/LICENSE-NC-SA`. Git LFS data can be checked out in place or placed
 under `lfs_objects/` beside the checkout, preserving its relative path.
 The importer checks the pinned Git blob or LFS object before reading it.
 
-GiellaLT artifacts are released separately with `make package-giella`.
-Use a fresh GitHub release tag for each dataset revision, then update
-`VRO_DATA_TAG` defaults when publishing a new server version.
+Upload the archive to the
+[dataset repository](https://huggingface.co/datasets/south-estonian-nlp/south-estonian-mcp-data)
+under `open/` or `research/`, tag the revision, and update `DATA_REVISION` in
+`src/vro_mcp/installer.py`. GiellaLT files are released the same way in
+[south-estonian-giellalt](https://huggingface.co/south-estonian-nlp/south-estonian-giellalt)
+(`GIELLA_REVISION`).
+
+# Publishing the package
+
+The wheel holds the code, grammar guides, leakage rules and the 3.6 MB language
+identification model. Data and GPL-licensed GiellaLT files are never packaged;
+`south-estonian-mcp setup` downloads them.
 
 ```sh
-make release-data DATA_TAG=data-v6-nc
+rm -rf dist && uv build && uvx twine check dist/*
+uvx twine upload dist/*
 ```

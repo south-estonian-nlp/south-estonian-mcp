@@ -8,23 +8,20 @@ from contextlib import closing
 from pathlib import Path
 from typing import Any
 
-import libsql
-
+from . import combinations, langid, purity
+from .cognates import merge_sets, split_by_stem
 from .config import Settings
 from .correction import CorrectionSuggester
-from .db import (
-    PUBLIC_DIRECTIONS,
-    SouthEstonianStore,
-    normalize_db_text,
-    normalize_public_direction,
-)
+from .db import HAS_VECTOR_SEARCH, SouthEstonianStore, libsql, normalize_db_text
 from .estonian_leakage import (
     SOUTH_ESTONIAN_LANGS,
     EstonianLeakageLinter,
     normalize_language_code,
 )
+from .grammar_rules import PROVEN, REASONS
 from .giella import GIELLA_CAPABILITIES, GiellaAdapter, normalize_giella_lang
 from .neurotolge import NeurotolgeClient
+from .south_estonian_wordnet import SouthEstonianWordNet
 from .tokenization import tokenize
 
 # Per-tool input caps. The dictionary/corpus tools return heavy payloads, so
@@ -36,7 +33,6 @@ EXISTS_CAP = 100
 ANALYZE_CAP = 100
 LEAKAGE_CAP = 100
 UNRECOGNIZED_LIMIT = 500
-_SPELL_SUGGESTION_RE = re.compile(r"^(?P<form>.+?)\s+(?P<score>-?\d+(?:\.\d+)?)$")
 _COUNT_WORD_RE = re.compile(
     r"[^\W_]+(?:(?:['ʼ´’‘-][^\W_]+)|(?:[.,][0-9]+))*",
     re.UNICODE,
@@ -165,72 +161,68 @@ def _finding_limit(limit: int | None) -> int:
     return max(1, min(int(limit), FINDING_LIMIT_MAX))
 
 
-def _parse_spellcheck_lines(lines: list[str], limit: int | None = None) -> dict[str, Any]:
-    max_findings = _finding_limit(limit)
-    unknown: list[dict[str, Any]] = []
-    current: dict[str, Any] | None = None
-    seen_words: set[str] = set()
-    total_unknown = 0
-    for line in lines:
-        stripped = line.strip()
-        if not stripped:
-            continue
-        if stripped.startswith('"') and " is NOT in the lexicon" in stripped:
-            word = stripped.split('"', 2)[1]
-            if word in seen_words:
-                current = None
-                continue
-            seen_words.add(word)
-            total_unknown += 1
-            if len(unknown) >= max_findings:
-                current = None
-                continue
-            current = {"word": word, "suggestions": []}
-            unknown.append(current)
-            continue
-        if current is None or stripped.startswith("Corrections for "):
-            continue
-        match = _SPELL_SUGGESTION_RE.match(stripped)
-        if match and len(current["suggestions"]) < SUGGESTION_LIMIT:
-            current["suggestions"].append(match.group("form"))
-    return {
-        "unknown": unknown,
-        "returned": len(unknown),
-        "total_unknown": total_unknown,
-    }
+_FINAL_GLOTTAL = re.compile(r"[q’'ʼ´`ʔ]\Z", re.IGNORECASE)
 
 
-def _parse_grammar_lines(lines: list[str], limit: int | None = None) -> dict[str, Any]:
-    max_findings = _finding_limit(limit)
+def _spelling_variants(word: str) -> list[str]:
+    """The word first, then its other likely spellings: older y for õ, and the final glottal stop."""
+    out = [word]
+    modern = word.replace("y", "õ").replace("Y", "Õ")
+    for form in (word, modern):
+        stem = _FINAL_GLOTTAL.sub("", form)
+        out += [form, *((f"{stem}{mark}" for mark in ("q", "’", "")) if stem != form else (f"{form}q", f"{form}’"))]
+    return [form for form in dict.fromkeys(out) if form]
+
+
+def _lemmas(lines: list[str]) -> list[str]:
+    """Dictionary forms from analyser output. A compound reading counts only when there is no other."""
+    readings = [line.split("\t")[1] for line in lines if not line.rstrip().endswith("+?")]
+    whole = [reading for reading in readings if "#" not in reading]
+    return list(dict.fromkeys(
+        "".join(part.split("+", 1)[0] for part in reading.split("#")) for reading in whole or readings
+    ))[:5]
+
+
+def _parse_grammar_lines(lines: list[str], text: str | None = None) -> list[dict[str, Any]]:
+    """Findings from divvun-checker's JSON output. Spans are UTF-16 code units."""
     errors: list[dict[str, Any]] = []
-    total_errors = 0
+    cursor = 0
     for line in lines:
         try:
             payload = json.loads(line)
         except json.JSONDecodeError:
-            return {"lines": lines}
+            continue
         if not isinstance(payload, dict):
-            return {"lines": lines}
+            continue
+        base = 0
+        fragment = payload.get("text")
+        if text is not None and isinstance(fragment, str):
+            start = text.find(fragment, cursor)
+            if start < 0 and fragment.endswith("\n"):
+                fragment = fragment.rstrip("\n")
+                start = text.find(fragment, cursor)
+            if start < 0:
+                continue
+            cursor = start + len(fragment)
+            base = len(text[:start].encode("utf-16-le", "surrogatepass")) // 2
         for item in payload.get("errs", []):
-            if not isinstance(item, list) or len(item) < 7:
-                continue
-            total_errors += 1
-            if len(errors) >= max_findings:
-                continue
-            suggestions = item[5] if isinstance(item[5], list) else []
-            errors.append(
-                {
-                    "word": item[0],
-                    "span": [item[1], item[2]],
-                    "code": item[4],
+            if (
+                isinstance(item, list)
+                and len(item) >= 7
+                and type(item[1]) is int
+                and type(item[2]) is int
+            ):
+                suggestions = item[5] if isinstance(item[5], list) else []
+                code = item[3] if isinstance(item[3], str) and item[3] else item[4]
+                message = item[4] if isinstance(item[4], str) else ""
+                entry: dict[str, Any] = {
+                    "word": item[0], "span": [base + item[1], base + item[2]], "code": code,
                     "suggestions": suggestions[:SUGGESTION_LIMIT],
                 }
-            )
-    return {
-        "errors": errors,
-        "returned": len(errors),
-        "total_errors": total_errors,
-    }
+                if message and message != code:
+                    entry["message"] = message
+                errors.append(entry)
+    return errors
 
 
 def _count_text(text: str) -> dict[str, int]:
@@ -256,7 +248,9 @@ class VroTools:
             giella_share_dir=settings.giella_share_dir,
         )
         self.neurotolge = NeurotolgeClient(settings.neurotolge_base_url)
+        self.wordnet = SouthEstonianWordNet(settings.wordnet_xml)
         self.estonian_leakage = EstonianLeakageLinter()
+        self._word_background = combinations.Background()
         self._south_estonian_store: SouthEstonianStore | None = None
         self.correction_suggester = CorrectionSuggester(self._get_south_estonian(), self.giella)
         self._nano_runner: Any | None = None
@@ -282,6 +276,8 @@ class VroTools:
         return store
 
     def _get_nano(self) -> Any:
+        if not HAS_VECTOR_SEARCH:
+            raise ImportError("Vector search needs the libsql package: pip install 'south-estonian-mcp[semantic]'")
         runner = getattr(self, "_nano_runner", None)
         if runner is None:
             with self._get_lock():
@@ -373,86 +369,6 @@ class VroTools:
                 elif len(matched) > 1:
                     entry["paradigm"] = matched
 
-    def lookup_word(
-        self,
-        words: str | list[str],
-        direction: str | None = None,
-        limit: int | None = None,
-        lang: str | None = None,
-        target_lang: str | None = None,
-        include_inflections: bool = True,
-        include_examples: bool = True,
-        include_raw: bool = False,
-        include_paradigm: bool = False,
-        source_slug: str | None = None,
-    ) -> dict[str, Any]:
-        if direction is not None and direction.strip():
-            canonical_direction = normalize_public_direction(direction)
-            if canonical_direction is None:
-                return {
-                    "error": "invalid_direction",
-                    "direction": direction,
-                    "valid_directions": list(PUBLIC_DIRECTIONS),
-                    "detail": "Leave direction unset for full concept lookup.",
-                }
-            src_d, tgt_d = canonical_direction.split("-", 1)
-            if not lang:
-                lang = tgt_d if src_d in ("en", "et") else src_d
-            if not target_lang:
-                target_lang = src_d if src_d in ("en", "et") else tgt_d
-        return self.lookup_words(
-            words,
-            lang=lang,
-            target_lang=target_lang,
-            include_inflections=include_inflections,
-            include_examples=include_examples,
-            include_raw=include_raw,
-            include_paradigm=include_paradigm,
-            limit=limit,
-            source_slug=source_slug,
-        )
-
-    def lookup_legacy_word(
-        self, words: str | list[str], direction: str | None = None, limit: int | None = None,
-    ) -> dict[str, Any]:
-        results = self.lookup_word(words, direction=direction, lang="vro", limit=limit,
-                                   include_inflections=False, include_examples=False)
-        if "error" in results:
-            return results
-        canonical_direction = normalize_public_direction(direction)
-        for query, entries in results.items():
-            if query == "_dropped":
-                continue
-            concepts = []
-            for entry in entries:
-                concept = {"vro": [entry["headword"], *entry.get("variants", [])]}
-                for definition in entry.get("definitions", []):
-                    lang = definition["target_lang"]
-                    if lang in {"et", "en"}:
-                        concept.setdefault(lang, []).append(definition["text"])
-                if canonical_direction:
-                    source, target = canonical_direction.split("-")
-                    if source not in concept or target not in concept:
-                        continue
-                    concept["direction"] = canonical_direction
-                for field in ("source_slug", "source_url", "license", "license_url", "credit"):
-                    if field in entry:
-                        concept[field] = entry[field]
-                concepts.append(concept)
-            results[query] = concepts
-        return results
-
-    def lint_estonian_leakage(self, words: str | list[str]) -> dict[str, Any]:
-        items, dropped = _prepare_batch(words, LEAKAGE_CAP)
-        out = self.estonian_leakage.lint_words(items)
-        if dropped:
-            out["note"] = f"Capped at {LEAKAGE_CAP} inputs; {dropped} extra dropped."
-        return out
-
-    def find_estonian_leakage(self, text: str, limit: int = 200) -> dict[str, Any]:
-        max_rows = _output_limit(limit, default=200, maximum=500)
-        return self.estonian_leakage.find_in_text(text, limit=max_rows)
-
     def lookup_words(
         self,
         words: str | list[str],
@@ -460,8 +376,9 @@ class VroTools:
         target_lang: str | None = None,
         include_inflections: bool = True,
         include_examples: bool = True,
-        include_raw: bool = False,
+        change_to_raw: bool = False,
         include_paradigm: bool = False,
+        include_urls: bool = False,
         limit: int | None = None,
         source_slug: str | None = None,
     ) -> dict[str, Any]:
@@ -474,7 +391,8 @@ class VroTools:
                 target_lang=target_lang,
                 include_inflections=include_inflections,
                 include_examples=include_examples,
-                include_raw=include_raw,
+                change_to_raw=change_to_raw,
+                include_urls=include_urls,
                 limit=per,
                 source_slug=source_slug,
             )
@@ -485,11 +403,64 @@ class VroTools:
                 return self._db_unavailable("south_estonian", self.settings.south_estonian_db, exc)
             raise
         out: dict[str, Any] = results
+        base_forms: dict[str, list[str]] = {}
+        for word, entries in out.items():
+            if all(entry.get("matched_via") == "fts" for entry in entries):
+                base, lemmas = self._lookup_base_forms(
+                    word, lang, target_lang=target_lang, include_inflections=include_inflections,
+                    include_examples=include_examples, change_to_raw=change_to_raw,
+                    include_urls=include_urls, limit=per, source_slug=source_slug,
+                )
+                out[word] = [*base, *entries][:per]
+                if lemmas and not base:
+                    base_forms[word] = lemmas
         if include_paradigm:
             self._attach_paradigms(out)
+        if base_forms:
+            out["_base_forms"] = base_forms
         if dropped:
             out["_dropped"] = dropped
         return out
+
+    def _lookup_base_forms(self, word: str, lang: str | None, **options: Any) -> tuple[list[dict[str, Any]], list[str]]:
+        """Entries for other spellings of a word and for the words it can be a form of, and those words."""
+        spellings = _spelling_variants(word)
+        entries: list[dict[str, Any]] = []
+        base_forms: list[str] = []
+        seen: set[str] = set()
+
+        def add(forms: list[str], code: str | None, via: str) -> None:
+            if not forms:
+                return
+            found = self._get_south_estonian().lookup_words(forms, lang=code, **options)
+            for form in forms:
+                hits = found.get(form, [])
+                # A gloss or full-text hit would be a different word that only looks the same.
+                for entry in ([e for e in hits if e.get("matched_via") == "headword"]
+                              or [e for e in hits if e.get("matched_via") == "inflection"]):
+                    entry.update(matched_via="spelling" if form in spellings else via, matched_form=form)
+                    key = json.dumps({k: v for k, v in entry.items() if not k.startswith("matched_")}, default=str)
+                    if key not in seen:
+                        seen.add(key)
+                        entries.append(entry)
+
+        if " " in word:
+            add(spellings[1:], lang, "spelling")
+            return entries, []
+        code = normalize_language_code(lang) if lang else None
+        for giella_lang in (code,) if code else GIELLA_CAPABILITIES:
+            if giella_lang not in GIELLA_CAPABILITIES:
+                continue
+            analyses = self.giella.analyze_words(spellings, lang=giella_lang).get("results", {})
+            for spelling in spellings:
+                lemmas = _lemmas(analyses.get(spelling, {}).get("lines", []))
+                if lemmas:
+                    add(lemmas, giella_lang, "lemma")
+                    base_forms += lemmas
+                    break
+        if not entries:  # after the lemmas: without its glottal stop a form can belong to another word
+            add(spellings[1:], lang, "spelling")
+        return entries, list(dict.fromkeys(base_forms))
 
     def search_dictionary_semantic(
         self,
@@ -497,6 +468,7 @@ class VroTools:
         lang: str | None = None,
         target_lang: str | None = None,
         limit: int = 10,
+        include_urls: bool = False,
     ) -> dict[str, Any]:
         cleaned = (query or "").strip()
         if not cleaned:
@@ -513,6 +485,7 @@ class VroTools:
                 lang=norm_lang,
                 target_lang=target_lang,
                 limit=limit,
+                include_urls=include_urls,
             )
             return {"query": cleaned, "lang": norm_lang, "mode": "hybrid" if q_vec is not None else "fts", "results": hits}
         except ValueError as exc:
@@ -522,24 +495,95 @@ class VroTools:
 
     def find_cognates(
         self,
-        word: str | None = None,
+        word: str,
         lang: str | None = None,
-        concept: str | None = None,
-        limit: int = 15,
+        limit: int = 10,
     ) -> dict[str, Any]:
-        if (word is None or not str(word).strip()) and (concept is None or not str(concept).strip()):
-            return {"error": "missing_parameter", "detail": "Provide `word` or `concept`."}
+        cleaned = (word or "").strip()
+        if not cleaned:
+            return {"error": "missing_parameter", "detail": "Provide `word`."}
         try:
-            return self._get_south_estonian().find_cognates(
-                word=word,
-                lang=lang,
-                concept=concept,
-                limit=limit,
-            )
+            store = self._get_south_estonian()
+            sets = store.gloss_equivalents(cleaned, lang=lang)
+            langs = [normalize_language_code(lang)] if lang else store.headword_langs(cleaned)
         except ValueError as exc:
             return {"error": "invalid_parameter", "detail": str(exc)}
         except FileNotFoundError as exc:
             return self._db_unavailable("south_estonian", self.settings.south_estonian_db, exc)
+        found = [("dictionary", item) for item in sets]
+        if self.wordnet.available():
+            # An Estonian or English query goes through the words that have it as their gloss.
+            seen: set[str] = set()
+            starts = [(cleaned, own) for own in langs] or store.gloss_headwords(cleaned)
+            for start, own in starts:
+                for item in self.wordnet.equivalents(start, own):
+                    if item["synset_id"] not in seen:
+                        seen.add(item["synset_id"])
+                        found.append(("wordnet", item))
+        # An Estonian or English query is a meaning, so it cannot anchor the comparison of stems.
+        anchor = cleaned if langs else None
+        results = []
+        own_lang = langs[0] if len(langs) == 1 else None
+        for basis, item in found:
+            words = {
+                row_lang: [w for w in row if row_lang not in langs or normalize_db_text(w) != normalize_db_text(cleaned)]
+                for row_lang, row in item["words"].items()
+            }
+            synonyms = words.pop(own_lang, []) if own_lang else []
+            groups: dict[str, Any] = split_by_stem(words, anchor)
+            if groups:
+                if synonyms:
+                    groups["synonyms"] = list(dict.fromkeys(synonyms))
+                meaning = item["definitions"].get("et") or next(iter(item["definitions"].values()), "")
+                results.append({"meanings": [meaning], "basis": basis, **groups})
+        results = merge_sets(results)
+        results.sort(key=lambda item: -len(item.get("cognates", {})))
+        limit = max(1, min(int(limit), 50))
+        return {"word": cleaned, "langs": langs, "total": len(results), "sets": results[:limit]}
+
+    def find_word_combinations(self, word: str, lang: str = "vro", limit: int = 10) -> dict[str, Any]:
+        cleaned = (word or "").strip()
+        if not cleaned or not tokenize(cleaned):
+            return {"error": "missing_parameter", "detail": "Provide `word`."}
+        if len(tokenize(cleaned)) > 1:
+            return {"error": "invalid_parameter", "detail": "Give one word; the tool finds the words used with it."}
+        try:
+            code = normalize_language_code(lang)
+        except ValueError as exc:
+            return {"error": "invalid_parameter", "detail": str(exc)}
+
+        def lemmatize(words: list[str]) -> dict[str, list[str]]:
+            if code not in GIELLA_CAPABILITIES:
+                return {}
+            found = self.giella.analyze_words(words, lang=code).get("results", {})
+            return {item: _lemmas(found[item]["lines"]) for item in words if item in found}
+
+        spellings = _spelling_variants(cleaned)
+        analysed = lemmatize(spellings)
+        base_forms = next((analysed[item] for item in spellings if analysed.get(item)), [])
+        forms = [cleaned, *(form for lemma in base_forms for form in self._paradigm_forms(lemma, code))]
+        forms = list(dict.fromkeys(spelling for form in forms for spelling in _spelling_variants(form)))
+        try:
+            store = self._get_south_estonian()
+            with store._connection() as conn:
+                background = self._word_background.get(conn, store._file_signature(), code)
+                found = combinations.combinations(
+                    conn, background, forms, code, lemmatize, max(1, min(int(limit), 30)))
+        except Exception as exc:
+            return self._db_unavailable("south_estonian", self.settings.south_estonian_db, exc)
+        return {"word": cleaned, "lang": code, **({"base_forms": base_forms} if base_forms else {}), **found}
+
+    def _paradigm_forms(self, lemma: str, lang: str) -> list[str]:
+        """Every form in the inflection table of a word."""
+        def walk(value: Any) -> list[str]:
+            if isinstance(value, str):
+                return [value]
+            items = value.values() if isinstance(value, dict) else value if isinstance(value, list) else ()
+            return [form for item in items for form in walk(item)]
+
+        table = self.generate_paradigm(lemma, lang=lang)
+        return [lemma, *(form for name, part in table.items() if isinstance(part, dict) and name != "setup"
+                         for form in walk(part))]
 
     def get_word_usage_examples(
         self,
@@ -548,6 +592,7 @@ class VroTools:
         limit: int = 5,
         max_snippet_chars: int | None = None,
         expand_inflections: bool = False,
+        include_urls: bool = False,
     ) -> dict[str, Any]:
         word_list, dropped = _prepare_batch(words, USAGE_CAP)
         per = _per_item_limit(limit, batched=len(word_list) > 1)
@@ -560,6 +605,7 @@ class VroTools:
                     limit=per,
                     max_snippet_chars=max_snippet_chars,
                     expand_inflections=expand_inflections,
+                    include_urls=include_urls,
                 )
                 for w in word_list
             }
@@ -581,6 +627,7 @@ class VroTools:
         unit_level: str | None = None,
         include_context: bool = False,
         limit: int = 10,
+        include_urls: bool = False,
     ) -> dict[str, Any]:
         cleaned = (query or "").strip()
         if not cleaned:
@@ -607,6 +654,7 @@ class VroTools:
                 unit_level=unit_level,
                 include_context=include_context,
                 limit=limit,
+                include_urls=include_urls,
             )
             return {
                 "query": cleaned,
@@ -629,6 +677,7 @@ class VroTools:
         origin_filter: str | None = None,
         include_context: bool = False,
         limit: int = 10,
+        include_urls: bool = False,
     ) -> dict[str, Any]:
         cleaned = (query or "").strip()
         if not cleaned:
@@ -655,6 +704,7 @@ class VroTools:
                 origin_filter=origin_filter,
                 include_context=include_context,
                 limit=limit,
+                include_urls=include_urls,
             )
             return {
                 "query": cleaned,
@@ -689,6 +739,8 @@ class VroTools:
             except ValueError as exc:
                 return {"error": "invalid_parameter", "detail": str(exc)}
         try:
+            if not (self.settings.models_dir / "language_id").is_dir():
+                return self._classify_bundled(" ".join(filter(None, (context_before, cleaned, context_after))), top_k)
             clf = self._get_classifier()
             if document_mode:
                 return clf.classify_document(cleaned, source_lang_prior=prior, top_k=top_k)
@@ -705,17 +757,27 @@ class VroTools:
         except (FileNotFoundError, ImportError) as exc:
             return {"available": False, "error": "language_id_model_unavailable", "detail": str(exc)}
 
-    def check_purity_with_rules(
+    @staticmethod
+    def _classify_bundled(text: str, top_k: int) -> dict[str, Any]:
+        ranked = langid.load().identify(text)
+        if not ranked:
+            return {"error": "invalid_parameter", "detail": "The text has no words."}
+        return {
+            "language": ranked[0][0],
+            "confidence": round(ranked[0][1], 3),
+            "ranked": {label: round(p, 3) for label, p in ranked[: max(1, min(int(top_k), 24))]},
+            "model": "south-estonian-langid",
+        }
+
+    def check_purity(
         self,
-        words: str | list[str] | None = None,
-        text: str | None = None,
+        text: str,
         lang: str = "vro",
-        mode: str = "auto",
         detail: bool = False,
         limit: int = 100,
     ) -> dict[str, Any]:
-        if words is None and (text is None or not str(text).strip()):
-            return {"error": "missing_parameter", "detail": "Provide `words` or `text`."}
+        if not (text or "").strip():
+            return {"error": "missing_parameter", "detail": "Provide non-empty `text`."}
         try:
             canon_lang, linter = self._get_linter(lang)
         except ValueError as exc:
@@ -723,32 +785,28 @@ class VroTools:
         except FileNotFoundError as exc:
             return {"available": False, "error": "leakage_rules_unavailable", "detail": str(exc)}
 
-        mode_norm = mode.casefold().strip()
-        use_text = mode_norm == "text" or (mode_norm == "auto" and text is not None and words is None)
-        if use_text:
-            scan_text = str(text if text is not None else words)
-            max_rows = _output_limit(limit, default=100, maximum=500)
-            scan = linter.find_in_text(scan_text, limit=max_rows)
-            out: dict[str, Any] = {
-                "lang": canon_lang,
-                "ruleset_id": linter.ruleset["ruleset_id"],
-                **scan,
-            }
-            if detail:
-                flagged = scan.get("flagged_words", [])
-                out["details"] = linter.lint_words(flagged[:40]) if flagged else {}
-            return out
+        def recognized(words: list[str]) -> set[str] | None:
+            if "analyzer" not in GIELLA_CAPABILITIES.get(canon_lang, ()):
+                return None
+            analysis = self.giella.analyze_words(words, lang=canon_lang)
+            if not analysis.get("available"):
+                return None
+            return {word for word, item in analysis["results"].items() if item["recognized"]}
 
-        items, dropped = _prepare_batch(words if words is not None else text, LEAKAGE_CAP)
-        linted = linter.lint_words(items)
-        out = {
-            "lang": canon_lang,
-            "ruleset_id": linter.ruleset["ruleset_id"],
-            "results": linted,
-        }
-        if dropped:
-            out["note"] = f"Capped at {LEAKAGE_CAP} inputs; {dropped} extra dropped."
-        return out
+        def from_store(method: str, **options: Any) -> Any:
+            def query(words: list[str]) -> set[str] | None:
+                try:
+                    return getattr(self._get_south_estonian(), method)(words, **options)
+                except FileNotFoundError:
+                    return None
+
+            return query
+
+        return purity.check_text(
+            text, canon_lang, linter, recognized,
+            from_store("attested_words", lang=canon_lang), from_store("estonian_words"),
+            limit=_output_limit(limit, default=100, maximum=500), detail=detail,
+        )
 
     def translate_mt(
         self,
@@ -794,7 +852,6 @@ class VroTools:
                 "target_lang": target_lang,
                 "backend": "neurotolge_api",
                 "translated_text": api_res.get("text") or "",
-                "text": api_res.get("text") or "",
             }
 
         if mode == "local" or is_seto_source:
@@ -870,9 +927,6 @@ class VroTools:
             "content": path.read_text(encoding="utf-8"),
         }
 
-    def get_translation_guide(self, lang: str = "vro") -> dict[str, Any]:
-        return self.get_grammar_resource(lang=lang, topic="guide")
-
     def get_language_stats(self, lang: str | None = None) -> dict[str, Any]:
         try:
             return self._get_south_estonian().get_language_stats(lang=lang)
@@ -880,37 +934,6 @@ class VroTools:
             return {"error": "invalid_parameter", "detail": str(exc)}
         except FileNotFoundError as exc:
             return self._db_unavailable("south_estonian", self.settings.south_estonian_db, exc)
-
-    def find_usage_examples(
-        self,
-        words: str | list[str],
-        source_type: str | None = None,
-        limit: int = 3,
-        max_snippet_chars: int | None = None,
-    ) -> dict[str, Any]:
-        word_list, dropped = _prepare_batch(words, USAGE_CAP)
-        per = _per_item_limit(limit, batched=len(word_list) > 1)
-        try:
-            store = self._get_south_estonian()
-            results = {
-                w: store.find_usage_examples(
-                    w,
-                    source_type=source_type,
-                    limit=per,
-                    max_snippet_chars=max_snippet_chars,
-                )
-                for w in word_list
-            }
-        except (FileNotFoundError, sqlite3.Error) as exc:
-            return self._db_unavailable("south_estonian", self.settings.south_estonian_db, exc)
-        except Exception as exc:
-            if not self.settings.south_estonian_db.exists():
-                return self._db_unavailable("south_estonian", self.settings.south_estonian_db, exc)
-            raise
-        out: dict[str, Any] = results
-        if dropped:
-            out["_dropped"] = dropped
-        return out
 
     def word_exists_in_bag(
         self,
@@ -1092,23 +1115,15 @@ class VroTools:
                 continue
 
             if check == "purity":
-                res = self.check_purity_with_rules(
-                    text=cleaned,
-                    lang=canon_lang,
-                    mode="text",
-                    detail=detail,
-                    limit=max_items,
-                )
+                res = self.check_purity(cleaned, lang=canon_lang, detail=detail, limit=max_items)
                 out["checks_run"].append("purity")
                 if res.get("error"):
                     out["purity"] = res
-                elif detail:
-                    out["purity"] = {
-                        "flagged_words": res.get("flagged_words", []),
-                        "details": res.get("details", {}),
-                    }
                 else:
-                    out["purity_flagged"] = res.get("flagged_words", [])
+                    out["language"] = res["language"]
+                    out["purity_flagged"] = (
+                        res["flagged"] if detail else [item["word"] for item in res["flagged"]]
+                    )
 
             elif check == "unknown":
                 res = self.find_unknown_words(cleaned, lang=canon_lang, limit=max_items)
@@ -1157,7 +1172,9 @@ class VroTools:
             out["skipped_checks"] = skipped
         return out
 
-    def analyze_word(self, words: str | list[str], *, lang: str = "vro") -> dict[str, Any]:
+    def analyze_word(
+        self, words: str | list[str], *, lang: str = "vro", hyphenate: bool = False,
+    ) -> dict[str, Any]:
         try:
             canon_lang = normalize_giella_lang(lang)
         except ValueError as exc:
@@ -1176,32 +1193,32 @@ class VroTools:
                 if not line.rstrip().endswith("+?")
                 if len(parts := line.split("\t")) >= 2
             ]
+        if hyphenate:
+            out["_hyphenation"] = self.giella.hyphenate(items, lang=canon_lang) or {
+                "error": "The hyphenator is not installed. Run `south-estonian-mcp setup --giella`."
+            }
         if dropped:
             out["_dropped"] = dropped
         return out
 
     def suggest_correction(
         self,
-        form: str | None = None,
-        word: str | None = None,
+        form: str,
         *,
         lang: str = "vro",
     ) -> dict[str, Any]:
-        value = form if form is not None else word
-        if value is None:
-            return {"error": "missing_parameter", "detail": "Provide `form` or `word`."}
         try:
             canon_lang = normalize_giella_lang(lang)
         except ValueError as exc:
             return {"error": "invalid_parameter", "detail": str(exc)}
         try:
-            result = self.correction_suggester.suggest_correction(value, lang=canon_lang)
+            result = self.correction_suggester.suggest_correction(form, lang=canon_lang)
         except sqlite3.Error as exc:
             return self._db_unavailable("south_estonian", self.settings.south_estonian_db, exc)
         if result.get("valid") is not False:
             return result
         try:
-            bag_entry = self._get_south_estonian().word_exists_in_bag_many([value], lang=canon_lang).get(value, {})
+            bag_entry = self._get_south_estonian().word_exists_in_bag_many([form], lang=canon_lang).get(form, {})
         except Exception:
             return result
         seen = int(bag_entry.get("total_count", 0)) > 0
@@ -1227,14 +1244,13 @@ class VroTools:
         result = self.giella.generate_forms(lemma, tags=tags, lang=canon_lang)
         if not result.get("available"):
             return result
-        forms = []
-        for line in result.get("lines", []):
-            parts = line.split("\t")
-            if len(parts) >= 3 and parts[2].strip() != "0":
-                continue
-            if len(parts) >= 2 and parts[1].strip() and not parts[1].strip().endswith("+?"):
-                forms.append(parts[1].strip())
-        return {"forms": forms}
+        out: dict[str, Any] = {"forms": result["forms"]}
+        if not result["forms"]:
+            out["note"] = (
+                "No form for this lemma and tag string. Tags need the part of speech, e.g. `N+Sg+Ine`; "
+                "`generate_paradigm` lists all forms without tags."
+            )
+        return out
 
     def generate_paradigm(
         self,
@@ -1371,10 +1387,14 @@ class VroTools:
             canon_lang = normalize_giella_lang(lang)
         except ValueError as exc:
             return {"error": "invalid_parameter", "detail": str(exc)}
-        result = self.giella.spellcheck(text, lang=canon_lang)
+        result = self.giella.spellcheck(text, lang=canon_lang, limit=_finding_limit(limit))
         if not result.get("available"):
             return result
-        return _parse_spellcheck_lines(result.get("lines", []), limit=limit)
+        unknown = [
+            {"word": item["word"], "suggestions": [form for form, _ in item["suggestions"][:SUGGESTION_LIMIT]]}
+            for item in result["unknown"]
+        ]
+        return {"unknown": unknown, "returned": len(unknown), "total_unknown": result["total_unknown"]}
 
     def grammar_check(self, text: str, *, lang: str = "vro", limit: int | None = None) -> dict[str, Any]:
         try:
@@ -1384,11 +1404,28 @@ class VroTools:
         result = self.giella.grammar_check(text, lang=canon_lang)
         if not result.get("available"):
             return result
-        if "findings" in result:
-            findings = result["findings"]
-            errors = findings[:_finding_limit(limit)]
-            return {"errors": errors, "returned": len(errors), "total_errors": len(findings)}
-        return _parse_grammar_lines(result.get("lines", []), limit=limit)
+        errors = list(result["findings"])
+        divvun = result.get("divvun", {})
+        # When native Divvun runs directly, findings is empty and Divvun supplies all errors.
+        # When both exist, keep any non-overlapping findings from Divvun.
+        errors += [
+            item for item in _parse_grammar_lines(divvun.get("lines", []), text)
+            if not any(item["span"][0] < e["span"][1] and e["span"][0] < item["span"][1] for e in result["findings"])
+        ]
+        errors.sort(key=lambda item: item["span"])
+        shown = errors[:_finding_limit(limit)]
+        out: dict[str, Any] = {
+            "errors": [{**item, "suggestions": item["suggestions"][:SUGGESTION_LIMIT]} for item in shown],
+            "total_errors": len(errors),
+            "returned": len(shown),
+        }
+        if rules := {item["code"] for item in shown} & REASONS.keys():
+            out["rules"] = {
+                code: {"reason": REASONS[code], "experimental": code not in PROVEN[canon_lang]} for code in sorted(rules)
+            }
+        if divvun.get("error"):
+            out["note"] = f"The native GiellaLT Divvun checker for {canon_lang} did not run (used FST fallback): {divvun['error']}"
+        return out
 
     def check_setup(self) -> dict[str, Any]:
         model_checks = {
@@ -1396,16 +1433,6 @@ class VroTools:
                 "voyage_4_nano",
                 self.settings.models_dir / "voyage_4_nano",
                 ("config.json", "model.safetensors"),
-            ),
-            "language_id": self._dir_availability(
-                "language_id",
-                self.settings.models_dir / "language_id",
-                (
-                    "ensemble_final_standalone/ensemble.json",
-                    "ensemble_final_context/ensemble.json",
-                    "xlm_roberta_context/best/model.safetensors",
-                    "linear_lbfgs/model.joblib",
-                ),
             ),
             "mt_smugri_fp16": self._dir_availability(
                 "mt_smugri_fp16",
@@ -1434,7 +1461,12 @@ class VroTools:
                     },
                 ),
             },
-            "models": model_checks,
+            "optional_models": {
+                name: info if info["available"] else {
+                    "available": False, "install": f"south-estonian-mcp setup --{option}", "path": info["path"],
+                }
+                for (name, info), option in zip(model_checks.items(), ("semantic", "mt"), strict=True)
+            },
             "giella": self.giella.availability(),
             "assets": {
                 "resources": {"available": resources_ok, "path": str(self.settings.resources_dir)},
@@ -1442,6 +1474,7 @@ class VroTools:
             },
         }
         compact = self._compact_setup(detailed)
+        compact["assets"]["wordnet"] = self.wordnet.available()
         compact["giella_languages"] = {
             lcode: {
                 cap: (True if info.get("available") else info)
@@ -1502,8 +1535,7 @@ class VroTools:
             "path": str(path),
             "reason": str(exc),
             "setup_hint": (
-                "Populate local data with `make data` and `make giella`, or hydrate "
-                "Modal data with `make deploy-release` / `make deploy-local-force`."
+                "Run `south-estonian-mcp setup` to download the dataset and the GiellaLT files."
             ),
         }
 

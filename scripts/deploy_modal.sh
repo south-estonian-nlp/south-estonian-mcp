@@ -9,6 +9,9 @@ MCP_PATH_VALUE="${MCP_PATH:-}"
 ENV_FILE="$ROOT/.env.public"
 export MODAL_APP_NAME="$APP_NAME" MODAL_VOLUME_NAME="$VOLUME_NAME" MODAL_SECRET_NAME="$SECRET_NAME"
 
+# Current Modal clients refuse the older image builder that the workspace still defaults to.
+export MODAL_IMAGE_BUILDER_VERSION="${MODAL_IMAGE_BUILDER_VERSION:-2025.06}"
+
 need_cmd() {
   command -v "$1" >/dev/null || {
     echo "missing required command: $1" >&2
@@ -92,9 +95,9 @@ LOCAL_SECRET="$(setting LOCAL_SECRET "0")"
 DATA_SOURCE="$(setting DATA_SOURCE "release")"
 FORCE_DATA="$(setting FORCE_DATA "0")"
 DATA_DIR="$(setting DATA_DIR "$ROOT/data")"
-VRO_DATA_REPO_VALUE="$(setting VRO_DATA_REPO "south-estonian-nlp/south-estonian-mcp")"
-VRO_DATA_TAG_VALUE="$(setting VRO_DATA_TAG "data-v6-nc")"
-VRO_GIELLA_TAG_VALUE="$(setting VRO_GIELLA_TAG "giella-v1")"
+VRO_DATA_EDITION_VALUE="$(setting VRO_DATA_EDITION "research")"
+VRO_DATA_REV_VALUE="$(setting VRO_DATA_REV "v1")"
+VRO_GIELLA_HF_REVISION_VALUE="$(setting VRO_GIELLA_HF_REVISION "giella-v3.5")"
 VRO_NEUROTOLGE_BASE_URL_VALUE="$(setting VRO_NEUROTOLGE_BASE_URL "")"
 
 if [[ "$LOCAL_SECRET" == "1" ]]; then
@@ -131,9 +134,9 @@ case "$DATA_SOURCE" in
     ;;
   release)
     FORCE_DATA="$FORCE_DATA" \
-      VRO_DATA_REPO="$VRO_DATA_REPO_VALUE" \
-      VRO_DATA_TAG="$VRO_DATA_TAG_VALUE" \
-      VRO_GIELLA_TAG="$VRO_GIELLA_TAG_VALUE" \
+      VRO_DATA_EDITION="$VRO_DATA_EDITION_VALUE" \
+      VRO_DATA_REV="$VRO_DATA_REV_VALUE" \
+      VRO_GIELLA_HF_REVISION="$VRO_GIELLA_HF_REVISION_VALUE" \
       "$MODAL_BIN" run modal_app.py::hydrate_release
     ;;
   *)

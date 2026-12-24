@@ -2,10 +2,16 @@
 
 from __future__ import annotations
 
+import json
+import os
+import sqlite3
+import tempfile
 import threading
 import unicodedata
 import xml.etree.ElementTree as ET
 from collections import defaultdict
+from collections.abc import Iterator
+from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
@@ -44,99 +50,191 @@ class _SynsetRecord:
     relations: tuple[tuple[str, str], ...]  # (rel_type, target_base_id)
 
 
+_INDEX_VERSION = 1
+_INDEX_SCHEMA = """
+CREATE TABLE synsets (lang TEXT, id TEXT, pos TEXT, ili TEXT, estwn_id TEXT, lemmas TEXT, definitions TEXT,
+                      relations TEXT, PRIMARY KEY (lang, id)) WITHOUT ROWID;
+CREATE TABLE lemma_keys (lang TEXT, key TEXT, id TEXT, PRIMARY KEY (lang, key, id)) WITHOUT ROWID;
+CREATE TABLE meta (signature TEXT);
+"""
+
+
 class SouthEstonianWordNet:
-    """Lazy, thread-safe read-only index over `lewn-public.xml` (WN-LMF 1.0)."""
+    """Read-only access to `lewn-public.xml` (WN-LMF 1.0).
+
+    Parsing the 100 MB file takes seconds and a lot of memory, so the first use
+    turns it into a small SQLite index beside the file (or in the user's cache
+    folder when that location is read-only).
+    """
 
     def __init__(self, path: Path | None) -> None:
         self.path = path
         self._lock = threading.Lock()
-        self._loaded = False
-        # (lang, base_id) -> _SynsetRecord
-        self._synsets: dict[tuple[str, str], _SynsetRecord] = {}
-        # (lang, norm_lemma_key) -> list[base_id]
-        self._by_lemma: dict[tuple[str, str], list[str]] = defaultdict(list)
-        # base_id -> {lang: tuple[lemmas]}
-        self._cross_variety: dict[str, dict[str, tuple[str, ...]]] = defaultdict(dict)
+        self._index: Path | None = None
 
     def available(self) -> bool:
         return self.path is not None and self.path.is_file()
 
-    def _ensure_loaded(self) -> None:
-        if self._loaded:
-            return
+    def _signature(self) -> str:
+        assert self.path is not None
+        stat = self.path.stat()
+        return f"{_INDEX_VERSION}:{stat.st_size}:{stat.st_mtime_ns}"
+
+    def _is_current(self, index: Path) -> bool:
+        if not index.is_file():
+            return False
+        try:
+            with closing(sqlite3.connect(f"{index.resolve().as_uri()}?mode=ro", uri=True)) as conn:
+                return conn.execute("SELECT signature FROM meta").fetchone() == (self._signature(),)
+        except sqlite3.Error:
+            return False
+
+    def ensure_index(self) -> Path:
+        if self._index is not None:
+            return self._index
         with self._lock:
-            if self._loaded:
-                return
+            if self._index is not None:
+                return self._index
             if not self.available():
                 raise FileNotFoundError(f"South Estonian WordNet XML not found: {self.path}")
             assert self.path is not None
-            root = ET.parse(self.path).getroot()
-            for lex in root.findall("Lexicon"):
-                lang = lex.attrib.get("language", "").strip()
-                if not lang:
-                    continue
-                prefix = f"{lang}-"
-                lemmas_by_syn: dict[str, list[str]] = defaultdict(list)
-                for entry in lex.findall("LexicalEntry"):
-                    lem_el = entry.find("Lemma")
-                    if lem_el is None:
-                        continue
-                    written = (lem_el.attrib.get("writtenForm") or "").strip()
-                    if not written:
-                        continue
-                    for sense in entry.findall("Sense"):
-                        raw_sid = sense.attrib.get("synset", "")
-                        base_id = raw_sid[len(prefix):] if raw_sid.startswith(prefix) else raw_sid
-                        if base_id and written not in lemmas_by_syn[base_id]:
-                            lemmas_by_syn[base_id].append(written)
+            name = self.path.stem + ".index.sqlite"
+            places = [self.path.with_name(name), Path.home() / ".cache" / "south-estonian-mcp" / name]
+            index = next((place for place in places if self._is_current(place)), None)
+            if index is None:
+                index = next(place for place in places if self._writable(place.parent))
+                self._build(index)
+            self._index = index
+            return index
 
-                for syn in lex.findall("Synset"):
-                    raw_sid = syn.attrib.get("id", "")
-                    base_id = raw_sid[len(prefix):] if raw_sid.startswith(prefix) else raw_sid
-                    if not base_id:
-                        continue
-                    pos = syn.attrib.get("partOfSpeech", "")
-                    ili = syn.attrib.get("ili", "")
-                    estwn_id = syn.attrib.get(_DC_SOURCE, "")
-                    defs: dict[str, str] = {}
-                    for d in syn.findall("Definition"):
-                        d_lang = d.attrib.get("language", "")
-                        d_text = (d.text or "").strip()
-                        if d_lang and d_text and d_lang not in defs:
-                            defs[d_lang] = d_text
-                    rels: list[tuple[str, str]] = []
-                    for r in syn.findall("SynsetRelation"):
-                        rtype = r.attrib.get("relType", "")
-                        tgt = r.attrib.get("target", "")
-                        tgt_base = tgt[len(prefix):] if tgt.startswith(prefix) else tgt
-                        if rtype and tgt_base:
-                            rels.append((rtype, tgt_base))
-                    lemmas = tuple(sorted(lemmas_by_syn.get(base_id, ())))
-                    rec = _SynsetRecord(
+    @staticmethod
+    def _writable(folder: Path) -> bool:
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            return False
+        return os.access(folder, os.W_OK)
+
+    def _build(self, index: Path) -> None:
+        handle, name = tempfile.mkstemp(dir=index.parent, prefix=index.name)
+        os.close(handle)
+        try:
+            with closing(sqlite3.connect(name)) as conn:
+                conn.executescript(_INDEX_SCHEMA)
+                for rec in self._parse():
+                    conn.execute(
+                        "INSERT OR REPLACE INTO synsets VALUES (?,?,?,?,?,?,?,?)",
+                        (rec.lang, rec.base_id, rec.pos, rec.ili, rec.estwn_id, json.dumps(rec.lemmas),
+                         json.dumps(rec.definitions), json.dumps(rec.relations)),
+                    )
+                    conn.executemany(
+                        "INSERT OR IGNORE INTO lemma_keys VALUES (?,?,?)",
+                        [(rec.lang, key, rec.base_id) for lemma in rec.lemmas for key in _lemma_keys(lemma)],
+                    )
+                conn.execute("CREATE INDEX synsets_by_id ON synsets (id)")
+                conn.execute("INSERT INTO meta VALUES (?)", (self._signature(),))
+                conn.commit()
+            os.chmod(name, 0o644)
+            os.replace(name, index)
+        finally:
+            Path(name).unlink(missing_ok=True)
+
+    def _parse(self) -> Iterator[_SynsetRecord]:
+        """Stream the synsets of every lexicon without holding the whole document."""
+        lang, prefix = "", "-"
+        lemmas_by_syn: dict[str, list[str]] = defaultdict(list)
+        root: ET.Element | None = None
+        for event, element in ET.iterparse(str(self.path), events=("start", "end")):
+            if event == "start":
+                if element.tag == "Lexicon":
+                    lang = element.attrib.get("language", "").strip()
+                    prefix = f"{lang}-"
+                    lemmas_by_syn = defaultdict(list)
+                    root = element
+                continue
+            if element.tag == "LexicalEntry":
+                lemma = element.find("Lemma")
+                written = (lemma.attrib.get("writtenForm") or "").strip() if lemma is not None else ""
+                for sense in element.findall("Sense") if written else ():
+                    base_id = sense.attrib.get("synset", "").removeprefix(prefix)
+                    if base_id and written not in lemmas_by_syn[base_id]:
+                        lemmas_by_syn[base_id].append(written)
+            elif element.tag == "Synset":
+                base_id = element.attrib.get("id", "").removeprefix(prefix)
+                definitions: dict[str, str] = {}
+                for item in element.findall("Definition"):
+                    text = (item.text or "").strip()
+                    if text and item.attrib.get("language"):
+                        definitions.setdefault(item.attrib["language"], text)
+                if lang and base_id:
+                    yield _SynsetRecord(
                         base_id=base_id,
                         lang=lang,
-                        pos=pos,
-                        ili=ili,
-                        estwn_id=estwn_id,
-                        lemmas=lemmas,
-                        definitions=defs,
-                        relations=tuple(rels),
+                        pos=element.attrib.get("partOfSpeech", ""),
+                        ili=element.attrib.get("ili", ""),
+                        estwn_id=element.attrib.get(_DC_SOURCE, ""),
+                        lemmas=tuple(sorted(lemmas_by_syn.get(base_id, ()))),
+                        definitions=definitions,
+                        relations=tuple(
+                            (r.attrib["relType"], r.attrib["target"].removeprefix(prefix))
+                            for r in element.findall("SynsetRelation")
+                            if r.attrib.get("relType") and r.attrib.get("target")
+                        ),
                     )
-                    self._synsets[(lang, base_id)] = rec
-                    if lemmas:
-                        self._cross_variety[base_id][lang] = lemmas
-                    for lem in lemmas:
-                        for key in _lemma_keys(lem):
-                            bucket = self._by_lemma[(lang, key)]
-                            if base_id not in bucket:
-                                bucket.append(base_id)
-            self._loaded = True
+            else:
+                continue
+            if root is not None:
+                root.clear()
 
-    def _format_synset(self, rec: _SynsetRecord, *, exclude_keys: set[str] | None = None) -> dict[str, Any]:
+    def _connect(self) -> sqlite3.Connection:
+        return sqlite3.connect(f"{self.ensure_index().resolve().as_uri()}?mode=ro", uri=True)
+
+    @staticmethod
+    def _get(conn: sqlite3.Connection, lang: str, base_id: str) -> _SynsetRecord | None:
+        row = conn.execute(
+            "SELECT pos, ili, estwn_id, lemmas, definitions, relations FROM synsets WHERE lang = ? AND id = ?",
+            (lang, base_id),
+        ).fetchone()
+        if row is None:
+            return None
+        return _SynsetRecord(
+            base_id, lang, row[0], row[1], row[2], tuple(json.loads(row[3])), json.loads(row[4]),
+            tuple((kind, target) for kind, target in json.loads(row[5])),
+        )
+
+    @staticmethod
+    def _find(conn: sqlite3.Connection, word: str, lang: str) -> list[str]:
+        """Synsets of a word; senses shared by more varieties come first, as these are the core meanings."""
+        keys = sorted(_lemma_keys(word))
+        marks = ",".join("?" for _ in keys)
+        return [row[0] for row in conn.execute(
+            f"""SELECT k.id, (SELECT count(*) FROM synsets t WHERE t.id = k.id AND t.lemmas <> '[]') AS varieties
+                FROM lemma_keys k JOIN synsets s ON s.lang = k.lang AND s.id = k.id
+                WHERE k.lang = ? AND k.key IN ({marks})
+                GROUP BY k.id ORDER BY varieties DESC, length(s.lemmas), k.id""",
+            (lang, *keys),
+        )]
+
+    def equivalents(self, word: str, lang: str) -> list[dict[str, Any]]:
+        """Senses of a word that other varieties also express, with the words of every variety."""
+        with closing(self._connect()) as conn:
+            out = []
+            for base_id in self._find(conn, word, lang):
+                rows = conn.execute("SELECT lang, lemmas, definitions FROM synsets WHERE id = ?", (base_id,)).fetchall()
+                by_lang = {row[0]: json.loads(row[1]) for row in rows if row[1] != "[]"}
+                if by_lang.keys() - {lang}:
+                    definitions = next((json.loads(row[2]) for row in rows if row[0] == lang), {})
+                    out.append({"synset_id": base_id, "definitions": definitions, "words": by_lang})
+            return out
+
+    @staticmethod
+    def _format_synset(conn: sqlite3.Connection, rec: _SynsetRecord, *, exclude_keys: set[str] | None = None) -> dict[str, Any]:
         other_varieties = {
-            olang: list(olemmas)
-            for olang, olemmas in sorted(self._cross_variety.get(rec.base_id, {}).items())
-            if olang != rec.lang
+            olang: json.loads(olemmas)
+            for olang, olemmas in conn.execute(
+                "SELECT lang, lemmas FROM synsets WHERE id = ? AND lang <> ? AND lemmas <> '[]' ORDER BY lang",
+                (rec.base_id, rec.lang),
+            )
         }
         item: dict[str, Any] = {
             "synset_id": rec.base_id,
@@ -146,7 +244,7 @@ class SouthEstonianWordNet:
         }
         if rec.ili:
             item["ili"] = rec.ili
-        if rec.estwn_id:
+        if rec.estwn_id and rec.estwn_id != rec.base_id:
             item["estwn_id"] = rec.estwn_id
         if exclude_keys is not None:
             item["synonyms"] = [
@@ -166,33 +264,19 @@ class SouthEstonianWordNet:
         word = word.strip()
         if not word:
             return {"error": "invalid_parameter", "detail": "Provide a non-empty lemma."}
-        self._ensure_loaded()
         limit = max(1, min(limit, 50))
         keys = _lemma_keys(word)
-        matched_ids: list[str] = []
-        seen: set[str] = set()
-        for k in sorted(keys):
-            for sid in self._by_lemma.get((lang, k), ()):
-                if sid not in seen:
-                    seen.add(sid)
-                    matched_ids.append(sid)
-
-        senses: list[dict[str, Any]] = []
-        for sid in sorted(matched_ids):
-            rec = self._synsets.get((lang, sid))
-            if rec is None:
-                continue
-            if pos and rec.pos != pos:
-                continue
-            senses.append(self._format_synset(rec, exclude_keys=keys))
+        with closing(self._connect()) as conn:
+            records = [self._get(conn, lang, base_id) for base_id in self._find(conn, word, lang)]
+            matches = [rec for rec in records if rec is not None and (not pos or rec.pos == pos)]
+            senses = [self._format_synset(conn, rec, exclude_keys=keys) for rec in matches[:limit]]
 
         return {
             "word": word,
             "lang": lang,
-            "total": len(senses),
-            "truncated": len(senses) > limit,
-            "warning": "Experimental resource (LE-WordNet): may contain sense-mapping or lemma mistakes; verify important forms with lookup_words or search_corpus.",
-            "senses": senses[:limit],
+            "total": len(matches),
+            "warning": "Experimental data; verify important forms with lookup_words.",
+            "senses": senses,
         }
 
     def relations(
@@ -205,34 +289,21 @@ class SouthEstonianWordNet:
         synset_id = synset_id.strip()
         if not synset_id:
             return {"error": "invalid_parameter", "detail": "Provide a non-empty synset_id."}
-        self._ensure_loaded()
         limit = max(1, min(limit, 50))
-        prefix = f"{lang}-"
-        base_id = synset_id[len(prefix):] if synset_id.startswith(prefix) else synset_id
-        rec = self._synsets.get((lang, base_id))
-        if rec is None:
-            return {
-                "error": "not_found",
-                "detail": f"Synset {synset_id!r} not found for variety {lang!r}.",
-            }
-
-        wanted = (relation,) if relation else ("antonym", "hypernym", "hyponym")
-        grouped: dict[str, list[dict[str, Any]]] = {}
-        for rel_group in wanted:
-            allowed = _RELATION_TYPES[rel_group]
-            targets: list[dict[str, Any]] = []
-            seen: set[str] = set()
-            for rtype, tgt_id in rec.relations:
-                if rtype in allowed and tgt_id not in seen:
-                    tgt_rec = self._synsets.get((lang, tgt_id))
-                    if tgt_rec is not None:
-                        seen.add(tgt_id)
-                        targets.append(self._format_synset(tgt_rec))
-            grouped[rel_group] = targets[:limit]
+        with closing(self._connect()) as conn:
+            rec = self._get(conn, lang, synset_id.removeprefix(f"{lang}-"))
+            if rec is None:
+                return {"error": "not_found", "detail": f"Synset {synset_id!r} not found for variety {lang!r}."}
+            grouped: dict[str, list[dict[str, Any]]] = {}
+            for group in (relation,) if relation else _RELATION_TYPES:
+                targets = dict.fromkeys(target for kind, target in rec.relations if kind in _RELATION_TYPES[group])
+                found = [target_rec for target in targets if (target_rec := self._get(conn, lang, target))]
+                grouped[group] = [self._format_synset(conn, item) for item in found[:limit]]
+            synset = self._format_synset(conn, rec)
 
         return {
-            "synset": self._format_synset(rec),
+            "synset": synset,
             "lang": lang,
-            "warning": "Experimental resource (LE-WordNet): may contain sense-mapping or relation mistakes; verify important forms with lookup_words or search_corpus.",
+            "warning": "Experimental data; verify important forms with lookup_words.",
             "relations": grouped,
         }

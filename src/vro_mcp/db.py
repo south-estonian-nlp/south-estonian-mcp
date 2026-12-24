@@ -5,11 +5,18 @@ import re
 import threading
 import unicodedata
 from contextlib import closing, contextmanager
-from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Any, Iterator
 
-import libsql
+
+try:
+    import libsql
+
+    HAS_VECTOR_SEARCH = True
+except ImportError:  # No prebuilt libsql for this platform. Only vector search needs it.
+    import sqlite3 as libsql
+
+    HAS_VECTOR_SEARCH = False
 
 from .estonian_leakage import SOUTH_ESTONIAN_LANGS, normalize_language_code
 from .tokenization import tokenize
@@ -127,25 +134,10 @@ _MATCH_TIER_PRIORITY: dict[str, int] = {
 _ARCHIVE_DICT_SLUGS = frozenset({"eki_ems_dictionary", "eki_vms_dictionary"})
 WIKIPEDIA_DICTIONARY_SOURCE = "fiu_vrowiki_dictionary"
 PUBLIC_SOURCES = json.loads(Path(__file__).with_name("sources-public.json").read_text(encoding="utf-8"))
-USAGE_SOURCE_SLUGS = {
-    "wiki_article": "fiu_vrowiki",
-    "tei_literature": "ilukirjanduskorpus",
-    "parallel_corpus_vro_side": "paraleelkorpus",
-}
 
 
-def source_attribution(slug: str, url: str | None = None) -> dict[str, str]:
-    source = PUBLIC_SOURCES.get(slug)
-    if not source:
-        return {}
-    attribution = {
-        "source_url": url or source["url"],
-        "license": source["license"],
-        "credit": source["credit"],
-    }
-    if source["license_url"]:
-        attribution["license_url"] = source["license_url"]
-    return attribution
+def source_url(slug: str, url: str | None = None) -> str | None:
+    return url or PUBLIC_SOURCES.get(slug, {}).get("url")
 
 
 def _rank_dict_entry(
@@ -205,22 +197,129 @@ def _rank_dict_entry(
     )
 
 
-def _deduplicate_dict_entries(entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Collapse duplicate/near-duplicate headwords (e.g. 'imä' vs 'imä,') per language."""
-    seen: set[tuple[str, str, str, str]] = set()
-    deduped: list[dict[str, Any]] = []
-    for entry in entries:
-        key = (
-            str(entry.get("lang") or ""),
-            _norm_gloss(str(entry.get("headword") or "")),
-            str(entry.get("homonym") or ""),
-            str(entry["entry_id"]) if entry.get("source_slug") == WIKIPEDIA_DICTIONARY_SOURCE else "",
+_CASE_NAMES = {"gen": "genitive", "part": "partitive"}
+
+
+def _unique_inflections(items: list[dict[str, Any]], headword: str) -> list[dict[str, Any]]:
+    """Drop a form that is listed again with the same or a less exact label.
+
+    Dictionaries label one form as `gen`, `genitive` or `genitive, singular`, or not at all.
+    """
+    labelled: list[tuple[str, set[str], dict[str, Any]]] = []
+    for item in items:
+        labels = {_CASE_NAMES.get(tag, tag) for tag in re.split(r"[,\s]+", item.get("grammatical_tag") or "") if tag}
+        if labels != {"variant"} or item["form"] != headword:
+            labelled.append((item["form"].lstrip(".`"), labels, item))
+    return [
+        item for i, (form, labels, item) in enumerate(labelled)
+        if not any(
+            other == form and (labels < known or (labels == known and j < i))
+            for j, (other, known, _) in enumerate(labelled)
         )
-        if key in seen:
-            continue
-        seen.add(key)
-        deduped.append(entry)
-    return deduped
+    ]
+
+
+def _headword_key(headword: str) -> str:
+    """Ignore marks of length, reduced vowels and compound boundaries (sõna, sõ̭na, sõ:na).
+
+    Softening stays: palk 'wage' and paľk 'log' are different words.
+    """
+    text = unicodedata.normalize("NFD", headword)
+    return _norm_gloss(unicodedata.normalize("NFC", re.sub(r"[\u032c\u032d:.|`]", "", text)))
+
+
+def _split_by_inflection(group: list[dict[str, Any]]) -> list[list[dict[str, Any]]]:
+    """Separate words that one dictionary inflects differently under one headword.
+
+    Entries of other dictionaries join the word whose gloss they share, or else the first one.
+    """
+    types: dict[str, list[str]] = {}
+    for entry in group:
+        known = types.setdefault(entry["source_slug"], [])
+        if entry.get("inflection_type") and entry["inflection_type"] not in known:
+            known.append(entry["inflection_type"])
+    source, split = max(types.items(), key=lambda item: len(item[1]))
+    if len(split) < 2:
+        return [group]
+
+    def glosses(entry: dict[str, Any]) -> set[str]:
+        return {_norm_gloss(item["text"]) for item in entry["definitions"]}
+
+    words = {t: [e for e in group if e["source_slug"] == source and e.get("inflection_type") == t] for t in split}
+    meanings = {t: set().union(*map(glosses, entries)) for t, entries in words.items()}
+    for entry in group:
+        if entry["source_slug"] != source or not entry.get("inflection_type"):
+            words[max(split, key=lambda t: len(meanings[t] & glosses(entry)))].append(entry)
+    return list(words.values())
+
+
+def _merge_dict_entries(entries: list[dict[str, Any]], *, include_urls: bool = False) -> list[dict[str, Any]]:
+    """Join the entries that different dictionaries have for one headword of a variety.
+
+    The best-ranked entry gives the position and the headword's spelling. Equal
+    glosses are listed once with every source that has them.
+    """
+    groups: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    for entry in entries:
+        key = (str(entry.get("lang") or ""), _headword_key(str(entry.get("headword") or "")))
+        groups.setdefault(key, []).append(entry)
+    merged: list[dict[str, Any]] = []
+    for group in (part for whole in groups.values() for part in _split_by_inflection(whole)):
+        first = group[0]
+        out: dict[str, Any] = {"lang": first["lang"], "headword": first["headword"]}
+        spellings = list(dict.fromkeys(entry["headword"] for entry in group))
+        if len(spellings) > 1:
+            out["spellings"] = spellings
+        sources = list(dict.fromkeys(entry["source_slug"] for entry in group))
+        definitions: dict[tuple[str, str, str], dict[str, Any]] = {}
+        for entry in group:
+            for item in entry["definitions"]:
+                if str(item.get("sense") or "").startswith("en-"):  # Wiktionary's internal sense id
+                    item = {name: value for name, value in item.items() if name != "sense"}
+                key = (item["target_lang"], _norm_gloss(item["text"]), item.get("sense") or "")
+                known = definitions.setdefault(key, {**item, "sources": []})
+                if entry.get("homonym"):
+                    known.setdefault("homonym", entry["homonym"])
+                if entry["source_slug"] not in known["sources"]:
+                    known["sources"].append(entry["source_slug"])
+        out["definitions"] = list(definitions.values())
+        if len(sources) == 1:
+            for item in out["definitions"]:
+                del item["sources"]
+        out["sources"] = sources
+        if not include_urls:
+            for item in out["definitions"]:
+                if "source_evidence" in item:
+                    evidence = [{k: v for k, v in row.items() if k != "url"} if isinstance(row, dict) else row
+                                for row in item["source_evidence"]]
+                    item["source_evidence"] = [row for row in evidence if row]
+                    if not item["source_evidence"]:
+                        del item["source_evidence"]
+        else:
+            urls = {entry["source_slug"]: entry["source_url"] for entry in reversed(group) if entry.get("source_url")}
+            if urls:
+                out["source_urls"] = urls
+        for field in ("pos", "inflection_type"):
+            values = list(dict.fromkeys(entry[field] for entry in group if entry.get(field)))
+            if values:
+                out[field] = ", ".join(values)
+        for field in ("variants", "localities", "cross_references", "notes", "inflections", "examples"):
+            unique: dict[str, Any] = {}
+            for entry in group:
+                for item in entry.get(field, ()):
+                    unique.setdefault(json.dumps(item, sort_keys=True, ensure_ascii=False), item)
+            if unique:
+                out[field] = list(unique.values())
+        if "inflections" in out:
+            out["inflections"] = _unique_inflections(out["inflections"], out["headword"])
+            if not out["inflections"]:
+                del out["inflections"]
+        for field in ("inflections_total", "paradigm", "matched_via", "matched_form"):
+            value = next((entry[field] for entry in group if entry.get(field)), None)
+            if value is not None:
+                out[field] = value
+        merged.append(out)
+    return merged
 
 
 def _build_fts_query(query: str, *, use_or: bool = False) -> str:
@@ -358,20 +457,18 @@ class SouthEstonianStore:
                 self._schema_columns[table] = cached
             return cached
 
-    def _corpus_attribution(self, conn: libsql.Connection, slug: str, doc_id: str) -> dict[str, str]:
-        if slug not in PUBLIC_SOURCES:
-            return {}
+    def _document_info(
+        self, conn: libsql.Connection, slug: str, doc_id: str, include_urls: bool,
+    ) -> dict[str, str]:
+        """Title and author of a corpus document, and its address when asked for."""
         row = None
         if self._table_columns(conn, "corpus_documents"):
             row = conn.execute(
                 "SELECT title, author, source_url FROM corpus_documents WHERE doc_id = ?", (doc_id,)
             ).fetchone()
-        attribution = source_attribution(slug, row[2] if row else None)
-        if row and row[0]:
-            attribution["title"] = row[0]
-        if row and row[1]:
-            attribution["author"] = row[1]
-        return attribution
+        title, author, url = row or (None, None, None)
+        info = {"title": title, "author": author, "source_url": source_url(slug, url) if include_urls else None}
+        return {key: value for key, value in info.items() if value}
 
     def _dictionary_lookup_keys(self, conn: libsql.Connection, key: str) -> list[str]:
         """Include marked keys from older datasets without altering source spellings.
@@ -408,8 +505,7 @@ class SouthEstonianStore:
         target_lang: str | None = None,
         include_inflections: bool = True,
         include_examples: bool = True,
-        include_raw: bool = False,
-        include_evidence: bool = False,
+        change_to_raw: bool = False,
         match_meta: dict[int, tuple[str, str | None]] | None = None,
     ) -> list[dict[str, Any]]:
         if not entry_rows:
@@ -434,7 +530,7 @@ class SouthEstonianStore:
             item: dict[str, Any] = {"target_lang": dtgt, "text": dtext}
             if sense:
                 item["sense"] = sense
-            if evidence:
+            if evidence and include_examples:
                 item["source_evidence"] = _parse_json_list(evidence)
             defs_by_entry[int(erid)].append(item)
 
@@ -443,13 +539,12 @@ class SouthEstonianStore:
         infl_totals: dict[int, int] = {rid: 0 for rid in rowids}
         raw_infl_by_entry: dict[int, list[str]] = {rid: [] for rid in rowids}
         raw_infl_seen: dict[int, set[str]] = {rid: set() for rid in rowids}
-        if include_inflections or include_raw:
+        if include_inflections or change_to_raw:
             # Older released datasets lack source evidence columns.
             infl_columns = self._table_columns(conn, "dict_inflections")
             raw_column = "raw_text" if "raw_text" in infl_columns else "NULL"
-            metadata_column = "metadata_json" if (include_evidence and "metadata_json" in infl_columns) else "NULL"
-            for erid, form, gtag, notation, raw, metadata_json in conn.execute(
-                f"SELECT entry_rowid, form, grammatical_tag, notation, {raw_column}, {metadata_column} "
+            for erid, form, gtag, notation, raw in conn.execute(
+                f"SELECT entry_rowid, form, grammatical_tag, notation, {raw_column} "
                 f"FROM dict_inflections WHERE entry_rowid IN ({placeholders}) ORDER BY id",
                 tuple(rowids),
             ).fetchall():
@@ -459,7 +554,7 @@ class SouthEstonianStore:
                     if raw_str and raw_str not in raw_infl_seen[erid_int]:
                         raw_infl_seen[erid_int].add(raw_str)
                         raw_infl_by_entry[erid_int].append(raw_str)
-                if include_raw or not include_inflections:
+                if change_to_raw or not include_inflections:
                     continue
                 bucket = infl_by_entry[erid_int]
                 infl_totals[erid_int] += 1
@@ -470,17 +565,10 @@ class SouthEstonianStore:
                     item["grammatical_tag"] = gtag
                 if notation and (lang_by_entry.get(erid_int) == "lutsi" or notation != "practical"):
                     item["notation"] = notation
-                if include_evidence:
-                    if raw:
-                        item["raw"] = raw
-                    if metadata_json:
-                        source_fields = json.loads(metadata_json)
-                        if isinstance(source_fields, dict):
-                            item["source_details"] = source_fields
                 bucket.append(item)
 
         raw_entry_by_id: dict[int, str] = {}
-        if include_raw:
+        if change_to_raw:
             entry_columns = self._table_columns(conn, "dict_entries")
             raw_entry_col = next((c for c in ("raw_entry", "raw_text") if c in entry_columns), None)
             if raw_entry_col:
@@ -492,7 +580,7 @@ class SouthEstonianStore:
                         raw_entry_by_id[int(erid)] = str(raw_val).strip()
 
         ex_by_entry: dict[int, list[dict[str, Any]]] = {rid: [] for rid in rowids}
-        needs_examples_for_raw = include_raw and any(int(r[0]) not in raw_entry_by_id for r in entry_rows)
+        needs_examples_for_raw = change_to_raw and any(raw_entry_by_id.get(int(r[0]), r[3]) == r[3] for r in entry_rows)
         if include_examples or needs_examples_for_raw:
             try:
                 for erid, src_txt, tr_txt, ex_tgt, loc in conn.execute(
@@ -527,9 +615,9 @@ class SouthEstonianStore:
                     notes, archived_article = note_prefix, archive_text
                 elif notes.startswith("Synaq archived article: "):
                     notes, archived_article = None, notes.removeprefix("Synaq archived article: ")
-            if include_raw:
+            if change_to_raw:
                 raw_entry = raw_entry_by_id.get(erid_i) or archived_article
-                if not raw_entry:
+                if not raw_entry or raw_entry == headword:
                     parts: list[str] = [headword]
                     raw_infls = raw_infl_by_entry.get(erid_i, [])
                     if raw_infls:
@@ -577,18 +665,15 @@ class SouthEstonianStore:
             xref_list = _parse_json_list(xref)
             if xref_list:
                 payload["cross_references"] = xref_list
-            if notes:
-                payload["notes"] = notes
-            payload.update(source_attribution(src_slug, src_url))
-            if src_url:
-                payload["source_url"] = src_url
+            note_list = _parse_json_list(notes) or ([notes] if notes and notes.strip() != "[]" else [])
+            if note_list:
+                payload["notes"] = note_list
+            if url := source_url(src_slug, src_url):
+                payload["source_url"] = url
             if include_inflections and infl_by_entry.get(erid_i):
                 payload["inflections"] = infl_by_entry[erid_i]
                 if infl_totals[erid_i] > len(infl_by_entry[erid_i]):
                     payload["inflections_total"] = infl_totals[erid_i]
-                    payload["inflections_truncated"] = True
-            if raw_infl_by_entry.get(erid_i):
-                payload["raw_inflections"] = raw_infl_by_entry[erid_i]
             if include_examples and ex_by_entry.get(erid_i):
                 payload["examples"] = ex_by_entry[erid_i]
             if match_meta and erid_i in match_meta:
@@ -607,7 +692,8 @@ class SouthEstonianStore:
         target_lang: str | None = None,
         include_inflections: bool = True,
         include_examples: bool = True,
-        include_raw: bool = False,
+        change_to_raw: bool = False,
+        include_urls: bool = False,
         limit: int = 10,
         source_slug: str | None = None,
     ) -> dict[str, list[dict[str, Any]]]:
@@ -727,39 +813,13 @@ class SouthEstonianStore:
                     target_lang=tgt_norm,
                     include_inflections=include_inflections,
                     include_examples=include_examples,
-                    include_raw=include_raw,
+                    change_to_raw=change_to_raw,
                     match_meta=match_meta,
                 )
                 ranked = sorted(hydrated, key=lambda e: _rank_dict_entry(e, gloss_key=gloss_key))
-                results = ranked if include_raw else _deduplicate_dict_entries(ranked)
+                results = ranked if change_to_raw else _merge_dict_entries(ranked, include_urls=include_urls)
                 out[term] = results[:effective_limit]
         return out
-
-    def lookup_word(
-        self,
-        word: str,
-        *,
-        lang: str | None = None,
-        target_lang: str | None = None,
-        include_inflections: bool = True,
-        include_examples: bool = True,
-        include_raw: bool = False,
-        limit: int = 10,
-        source_slug: str | None = None,
-    ) -> list[dict[str, Any]]:
-        cleaned = word.strip()
-        if not cleaned:
-            return []
-        return self.lookup_words(
-            [cleaned],
-            lang=lang,
-            target_lang=target_lang,
-            include_inflections=include_inflections,
-            include_examples=include_examples,
-            include_raw=include_raw,
-            limit=limit,
-            source_slug=source_slug,
-        ).get(cleaned, [])
 
     def search_dictionary_semantic(
         self,
@@ -769,6 +829,7 @@ class SouthEstonianStore:
         lang: str | None = None,
         target_lang: str | None = None,
         limit: int = 10,
+        include_urls: bool = False,
     ) -> list[dict[str, Any]]:
         vec_json = _coerce_vec_json(query_vec)
         if not vec_json and not query_text:
@@ -925,7 +986,7 @@ class SouthEstonianStore:
                 return []
 
             has_fts = bool(fts_entries)
-            top_erids = sorted(fused.keys(), key=lambda r: rrf_scores[r], reverse=True)[:effective_limit]
+            top_erids = sorted(fused.keys(), key=lambda r: rrf_scores[r], reverse=True)[:effective_limit * 3]
             ph = ",".join("?" for _ in top_erids)
             url_column = "source_url" if "source_url" in self._table_columns(conn, "dict_entries") else "NULL"
             entry_map = {
@@ -936,29 +997,36 @@ class SouthEstonianStore:
                 ).fetchall()
             }
             out: list[dict[str, Any]] = []
+            listed: dict[tuple[str, str, str], dict[str, Any]] = {}
             for erid_i in top_erids:
                 erow = entry_map.get(erid_i)
                 if erow is None:
                     continue
                 meta = fused[erid_i]
-                _id, entry_id, elang, hw, pos, src_slug, src_url = erow
+                _id, _entry_id, elang, hw, pos, src_slug, src_url = erow
                 vec_score = meta.get("vector_score")
                 score_val = (
                     round(rrf_scores[erid_i], 5)
                     if has_fts
                     else round(float(vec_score or 0.0), 4)
                 )
+                key = (elang, _norm_gloss(hw), _norm_gloss(meta["definition"]))
+                if key in listed:
+                    if src_slug not in listed[key]["sources"]:
+                        listed[key]["sources"].append(src_slug)
+                    continue
                 item: dict[str, Any] = {
-                    "entry_id": entry_id,
                     "lang": elang,
                     "headword": hw,
                     "target_lang": meta["target_lang"],
                     "definition": meta["definition"],
                     "score": score_val,
                     "match": meta["match"],
-                    "source_slug": src_slug,
-                    **source_attribution(src_slug, src_url),
+                    "sources": [src_slug],
                 }
+                listed[key] = item
+                if include_urls and (url := source_url(src_slug, src_url)):
+                    item["source_url"] = url
                 if vec_score is not None:
                     item["vector_score"] = round(float(vec_score), 4)
                 if meta["match"] == "vector" and vec_score is not None and float(vec_score) < _LOW_SIMILARITY_WARNING_THRESHOLD:
@@ -970,188 +1038,86 @@ class SouthEstonianStore:
                 if meta["sense"]:
                     item["sense"] = meta["sense"]
                 out.append(item)
+            return out[:effective_limit]
+
+    def gloss_equivalents(self, word: str, *, lang: str | None = None, limit: int = 15) -> list[dict[str, Any]]:
+        """Words of all varieties that share a dictionary gloss with `word`, or have it as their gloss."""
+        norm_lang = self._normalize_lang(lang)
+        with self._connection() as conn:
+            key = normalize_db_text(word)
+            language = " AND e.lang = ?" if norm_lang else ""
+            extra = (norm_lang,) if norm_lang else ()
+            concepts: list[tuple[str, str]] = []
+            for source in (
+                "SELECT e.id FROM dict_entries e WHERE e.lookup_key = ?",
+                "SELECT e.entry_rowid FROM dict_inflections e WHERE e.lookup_key = ?",
+            ):
+                concepts = conn.execute(
+                    "SELECT DISTINCT concept_key, concept_lang FROM dict_cognates "
+                    f"WHERE entry_rowid IN ({source}{language}) LIMIT ?", (key, *extra, limit),
+                ).fetchall()
+                if concepts:
+                    break
+            if not concepts and not norm_lang:
+                concepts = conn.execute(
+                    "SELECT DISTINCT concept_key, concept_lang FROM dict_cognates WHERE concept_key = ? LIMIT ?",
+                    (_norm_gloss(word), limit),
+                ).fetchall()
+            out = []
+            for concept, concept_lang in concepts:
+                words: dict[str, list[str]] = {}
+                for row_lang, headword in conn.execute(
+                    "SELECT DISTINCT lang, headword FROM dict_cognates WHERE concept_key = ? AND concept_lang = ? "
+                    "ORDER BY lang, id", (concept, concept_lang),
+                ).fetchall():
+                    words.setdefault(row_lang, []).append(headword)
+                out.append({"definitions": {concept_lang: concept}, "words": words})
             return out
 
-    def find_cognates(
-        self,
-        word: str | None = None,
-        *,
-        lang: str | None = None,
-        concept: str | None = None,
-        limit: int = 15,
-    ) -> dict[str, Any]:
-        norm_lang = self._normalize_lang(lang)
-        effective_limit = max(1, min(int(limit), 30))
+    def gloss_headwords(self, gloss: str, *, limit: int = 3) -> list[tuple[str, str]]:
+        """(headword, variety) pairs that a dictionary defines with exactly this gloss."""
         with self._connection() as conn:
-            concepts: list[tuple[str, str]] = []
-            seen_concepts: set[tuple[str, str]] = set()
+            return [(row[0], row[1]) for row in conn.execute(
+                "SELECT e.headword, e.lang FROM dict_definitions d JOIN dict_entries e ON e.id = d.entry_rowid "
+                "WHERE d.norm_def = ? GROUP BY e.headword, e.lang ORDER BY COUNT(*) DESC, MIN(e.id) LIMIT ?",
+                (_norm_gloss(gloss), limit),
+            ).fetchall()]
 
-            if word and word.strip():
-                key = normalize_db_text(word.strip())
-                entry_ids: list[int] = []
-                sql_e = "SELECT id FROM dict_entries WHERE lookup_key = ?"
-                pe: list[Any] = [key]
-                if norm_lang:
-                    sql_e += " AND lang = ?"
-                    pe.append(norm_lang)
-                entry_ids.extend(int(r[0]) for r in conn.execute(sql_e, tuple(pe)).fetchall())
+    def headword_langs(self, word: str) -> list[str]:
+        """Varieties that have `word` as a dictionary headword."""
+        with self._connection() as conn:
+            return [row[0] for row in conn.execute(
+                "SELECT DISTINCT lang FROM dict_entries WHERE lookup_key = ? ORDER BY lang", (normalize_db_text(word),)
+            ).fetchall()]
 
-                if not entry_ids and key:
-                    sql_i = "SELECT DISTINCT entry_rowid FROM dict_inflections WHERE lookup_key = ?"
-                    pi: list[Any] = [key]
-                    if norm_lang:
-                        sql_i += " AND lang = ?"
-                        pi.append(norm_lang)
-                    entry_ids.extend(int(r[0]) for r in conn.execute(sql_i, tuple(pi)).fetchall())
+    def attested_words(self, words: Any, *, lang: str, minimum: int = 3) -> set[str]:
+        """Those of `words` that occur at least `minimum` times in the corpus of a variety."""
+        keys = {word: normalize_db_text(word) for word in words}
+        counts: dict[str, int] = {}
+        unique = sorted(set(keys.values()))
+        with self._connection() as conn:
+            for start in range(0, len(unique), 400):
+                part = unique[start : start + 400]
+                marks = ",".join("?" for _ in part)
+                counts.update(conn.execute(
+                    "SELECT lookup_key, SUM(freq) FROM word_frequencies "
+                    f"WHERE lang = ? AND lookup_key IN ({marks}) GROUP BY lookup_key", (lang, *part),
+                ).fetchall())
+        return {word for word, key in keys.items() if counts.get(key, 0) >= minimum}
 
-                if entry_ids:
-                    ph = ",".join("?" for _ in entry_ids)
-                    for ck, cl in conn.execute(
-                        f"SELECT DISTINCT concept_key, concept_lang FROM dict_cognates WHERE entry_rowid IN ({ph}) LIMIT ?",
-                        (*entry_ids, effective_limit),
-                    ).fetchall():
-                        pair = (ck, cl)
-                        if pair not in seen_concepts:
-                            seen_concepts.add(pair)
-                            concepts.append(pair)
-
-                # Also check if caller passed an Estonian/English concept word directly in `word`
-                gkey = _norm_gloss(word.strip())
-                if not concepts and gkey:
-                    for ck, cl in conn.execute(
-                        "SELECT DISTINCT concept_key, concept_lang FROM dict_cognates WHERE concept_key = ? LIMIT ?",
-                        (gkey, effective_limit),
-                    ).fetchall():
-                        pair = (ck, cl)
-                        if pair not in seen_concepts:
-                            seen_concepts.add(pair)
-                            concepts.append(pair)
-
-            if concept and concept.strip():
-                gkey = _norm_gloss(concept.strip())
-                for ck, cl in conn.execute(
-                    "SELECT DISTINCT concept_key, concept_lang FROM dict_cognates WHERE concept_key = ? LIMIT ?",
-                    (gkey, effective_limit),
-                ).fetchall():
-                    pair = (ck, cl)
-                    if pair not in seen_concepts:
-                        seen_concepts.add(pair)
-                        concepts.append(pair)
-                if not concepts and gkey:
-                    for ck, cl in conn.execute(
-                        "SELECT DISTINCT concept_key, concept_lang FROM dict_cognates WHERE concept_key LIKE ? LIMIT ?",
-                        (f"%{gkey}%", effective_limit),
-                    ).fetchall():
-                        pair = (ck, cl)
-                        if pair not in seen_concepts:
-                            seen_concepts.add(pair)
-                            concepts.append(pair)
-
-            groups: list[dict[str, Any]] = []
-            _STEM_SKELETON_TRANS = str.maketrans({
-                "g": "k",
-                "b": "p",
-                "d": "t",
-                "ä": "a",
-                "ö": "o",
-                "ü": "u",
-                "õ": "o",
-                "w": "v",
-                "q": "",
-            })
-
-            def _stem_norm(hw_str: str) -> str:
-                s = normalize_db_text(hw_str)
-                return re.sub(r"[\s.\-'()]", "", s)
-
-            def _stem_skeleton(stem: str) -> str:
-                # Fold common South Estonian / Finnic sound correspondences:
-                # optional initial h- (hõbõh/õbe), voiced/voiceless stops, vowel harmony.
-                s = stem.translate(_STEM_SKELETON_TRANS)
-                if len(s) >= 3 and s.startswith("h"):
-                    s = s[1:]
-                return s
-
-            def _stem_similar(a: str, b: str) -> bool:
-                if not a or not b:
-                    return False
-                if a == b:
-                    return True
-                sa, sb = _stem_skeleton(a), _stem_skeleton(b)
-                if sa == sb:
-                    return True
-                min_len = min(len(sa), len(sb))
-                if min_len < 2:
-                    return False
-                # Match on onset (either raw first 2 chars or correspondence-folded first 2 chars)
-                # or strong whole-stem similarity for short roots with onset vowel/h shifts.
-                onset_match = (len(a) >= 2 and len(b) >= 2 and a[:2] == b[:2]) or (sa[:2] == sb[:2])
-                ratio = max(SequenceMatcher(None, a, b).ratio(), SequenceMatcher(None, sa, sb).ratio())
-                if onset_match:
-                    return ratio >= (0.50 if min_len <= 5 else 0.62)
-                return min_len >= 3 and ratio >= 0.72
-
-            for ck, cl in concepts[:effective_limit]:
-                by_lang: dict[str, list[dict[str, Any]]] = {}
-                for rlang, headword, pos, dtext, entry_id, src_slug in conn.execute(
-                    "SELECT dc.lang, dc.headword, dc.pos, dc.definition_text, de.entry_id, de.source_slug "
-                    "FROM dict_cognates dc "
-                    "LEFT JOIN dict_entries de ON de.id = dc.entry_rowid "
-                    "WHERE dc.concept_key = ? AND dc.concept_lang = ? ORDER BY dc.lang, dc.id",
-                    (ck, cl),
-                ).fetchall():
-                    item: dict[str, Any] = {"headword": headword, "definition": dtext}
-                    if pos:
-                        item["pos"] = pos
-                    if entry_id:
-                        item["entry_id"] = entry_id
-                    if src_slug:
-                        item["source_slug"] = src_slug
-                        item.update(source_attribution(src_slug))
-                    by_lang.setdefault(rlang, []).append(item)
-                if by_lang:
-                    # Find stems attested in >= 2 languages (or matching query_word)
-                    anchor_stems: list[str] = []
-                    if word and word.strip():
-                        q_stem = _stem_norm(word.strip())
-                        if q_stem:
-                            anchor_stems.append(q_stem)
-                    lang_stems: list[tuple[str, str]] = [
-                        (rlang, _stem_norm(it["headword"]))
-                        for rlang, items in by_lang.items()
-                        for it in items
-                    ]
-                    for i, (l1, s1) in enumerate(lang_stems):
-                        if any(l2 != l1 and _stem_similar(s1, s2) for l2, s2 in lang_stems[i + 1 :]):
-                            anchor_stems.append(s1)
-
-                    cognates_by_lang: dict[str, list[dict[str, Any]]] = {}
-                    semantic_by_lang: dict[str, list[dict[str, Any]]] = {}
-                    for rlang, items in by_lang.items():
-                        for it in items:
-                            st = _stem_norm(it["headword"])
-                            if anchor_stems and any(_stem_similar(st, anc) for anc in anchor_stems):
-                                cognates_by_lang.setdefault(rlang, []).append(it)
-                            else:
-                                semantic_by_lang.setdefault(rlang, []).append(it)
-
-                    group_obj: dict[str, Any] = {
-                        "concept": ck,
-                        "concept_lang": cl,
-                        "language_count": len(by_lang),
-                    }
-                    if cognates_by_lang:
-                        group_obj["cognates"] = cognates_by_lang
-                    if semantic_by_lang:
-                        group_obj["semantic_equivalents"] = semantic_by_lang
-                    groups.append(group_obj)
-            return {
-                "query_word": word.strip() if word else None,
-                "query_concept": concept.strip() if concept else None,
-                "lang_filter": norm_lang,
-                "concept_count": len(groups),
-                "cognate_sets": groups,
-            }
+    def estonian_words(self, words: Any, *, minimum: int = 3) -> set[str]:
+        """Those of `words` that occur in at least `minimum` Estonian translations of the dataset."""
+        found: set[str] = set()
+        with self._connection() as conn:
+            for word in words:
+                rows = conn.execute(
+                    "SELECT 1 FROM corpus_translations_fts f JOIN corpus_translations t ON t.id = f.rowid "
+                    "WHERE corpus_translations_fts MATCH ? AND t.target_lang = 'et' LIMIT ?",
+                    ('"' + str(word).replace('"', '""') + '"', minimum),
+                ).fetchall()
+                if len(rows) >= minimum:
+                    found.add(word)
+        return found
 
     def get_word_usage_examples(
         self,
@@ -1161,6 +1127,7 @@ class SouthEstonianStore:
         limit: int = 10,
         max_snippet_chars: int | None = None,
         expand_inflections: bool = False,
+        include_urls: bool = False,
     ) -> dict[str, Any]:
         cleaned = word.strip()
         if not cleaned:
@@ -1173,7 +1140,7 @@ class SouthEstonianStore:
         with self._connection() as conn:
             result = self._word_form_usage(
                 conn, cleaned, key, norm_lang, effective_limit, snippet_limit,
-                mark_matches=expand_inflections,
+                mark_matches=expand_inflections, include_urls=include_urls,
             )
             if not expand_inflections or not key or (effective_limit == 1 and result["examples"]):
                 return result
@@ -1204,7 +1171,7 @@ class SouthEstonianStore:
                 seen_forms.add((form_lang, form_key))
                 usage = self._word_form_usage(
                     conn, form, form_key, form_lang, effective_limit, snippet_limit,
-                    mark_matches=True,
+                    mark_matches=True, include_urls=include_urls,
                 )
                 new_examples = [ex for ex in usage["examples"] if ex["unit_id"] not in seen_units]
                 if new_examples:
@@ -1234,6 +1201,7 @@ class SouthEstonianStore:
         snippet_limit: int | None,
         *,
         mark_matches: bool = False,
+        include_urls: bool = False,
     ) -> dict[str, Any]:
         wf_sql = (
             "SELECT lang, form, freq, lemma_et, pos, morph, example_unit_id, sources_json "
@@ -1289,7 +1257,7 @@ class SouthEstonianStore:
                 "unit_level": unit_level,
                 "source_slug": source_slug,
                 "text": snippet,
-                **self._corpus_attribution(conn, source_slug, doc_id),
+                **self._document_info(conn, source_slug, doc_id, include_urls),
             }
             if mark_matches:
                 ex["matched_form"] = cleaned
@@ -1375,6 +1343,7 @@ class SouthEstonianStore:
         unit_level: str | None = None,
         include_context: bool = False,
         limit: int = 10,
+        include_urls: bool = False,
     ) -> list[dict[str, Any]]:
         norm_lang = self._normalize_lang(lang)
         mode_norm = mode.casefold().strip()
@@ -1512,7 +1481,7 @@ class SouthEstonianStore:
                     "source_slug": s_slug,
                     "text": _document_excerpt(txt, query) if ulevel == "document" else txt,
                     "match": item_meta["match"],
-                    **self._corpus_attribution(conn, s_slug, doc_id),
+                    **self._document_info(conn, s_slug, doc_id, include_urls),
                 }
                 if mode_norm == "hybrid":
                     out["score"] = round(scores[rid], 5)
@@ -1556,6 +1525,7 @@ class SouthEstonianStore:
         origin_filter: str | None = None,
         include_context: bool = False,
         limit: int = 10,
+        include_urls: bool = False,
     ) -> list[dict[str, Any]]:
         norm_lang = self._normalize_lang(lang)
         tgt_norm = target_lang.casefold().strip() if target_lang and target_lang.strip() else None
@@ -1776,7 +1746,7 @@ class SouthEstonianStore:
                     "origin": origin,
                     "source_slug": s_slug,
                     "channels": info["channels"],
-                    **self._corpus_attribution(conn, s_slug, doc_id),
+                    **self._document_info(conn, s_slug, doc_id, include_urls),
                 }
                 if engine:
                     item["engine"] = engine
@@ -1843,84 +1813,30 @@ class SouthEstonianStore:
             }
             return [{canon_lang: [hw_map[rid]], "headwords": [hw_map[rid]], "et": ""} for rid in rowids if rid in hw_map]
 
-    def find_usage_examples(
-        self,
-        query: str,
-        *,
-        source_type: str | None = None,
-        limit: int = 5,
-        max_snippet_chars: int = DEFAULT_SNIPPET_CHARS,
-    ) -> list[dict[str, Any]]:
-        """Find attested Võro corpus usage examples using south_estonian.db."""
-        fts_q = _build_fts_query(query)
-        if not fts_q:
-            return []
-        effective_limit = _limit(limit, default=5, maximum=50)
-        snippet_limit = _snippet_char_limit(max_snippet_chars)
-        with self._connection() as conn:
-            sql = (
-                "SELECT cu.unit_id, cu.source_slug, cu.doc_id, cu.unit_idx, cu.text "
-                "FROM corpus_fts JOIN corpus_units cu ON cu.id = corpus_fts.rowid "
-                "WHERE corpus_fts MATCH ? AND cu.lang = 'vro'"
-            )
-            params: list[Any] = [fts_q]
-            if source_type and source_type.strip():
-                sql += " AND cu.source_slug = ?"
-                params.append(USAGE_SOURCE_SLUGS.get(source_type.strip(), source_type.strip()))
-            sql += " ORDER BY bm25(corpus_fts) LIMIT ?"
-            params.append(effective_limit)
-            rows = [(*row, self._corpus_attribution(conn, row[1], row[2]))
-                    for row in conn.execute(sql, tuple(params)).fetchall()]
-        results: list[dict[str, Any]] = []
-        for uid, s_slug, doc_id, unit_idx, txt, attribution in rows:
-            snippet = str(txt or "").strip()
-            if len(snippet) > snippet_limit:
-                snippet = snippet[:snippet_limit].rstrip() + "…"
-            results.append({
-                "public_id": uid,
-                "source_slug": s_slug,
-                "document_id": doc_id,
-                "segment_index": unit_idx,
-                "snippet": snippet,
-                **attribution,
-            })
-        return results
-
     def get_language_stats(self, lang: str | None = None) -> dict[str, Any]:
         norm_lang = self._normalize_lang(lang)
         langs = (norm_lang,) if norm_lang else SOUTH_ESTONIAN_LANGS
         with self._connection() as conn:
             per_lang: dict[str, dict[str, Any]] = {}
             for lcode in langs:
-                units = conn.execute("SELECT COUNT(*), SUM(CASE WHEN orig_vec IS NOT NULL THEN 1 ELSE 0 END) FROM corpus_units WHERE lang = ?", (lcode,)).fetchone()
-                tr_rows = conn.execute(
-                    "SELECT target_lang, origin, COUNT(*), SUM(CASE WHEN tr_vec IS NOT NULL THEN 1 ELSE 0 END) "
-                    "FROM corpus_translations WHERE lang = ? GROUP BY target_lang, origin",
-                    (lcode,),
+                # Only counts that an index answers; counting vectors reads the whole file.
+                units = conn.execute("SELECT COUNT(*) FROM corpus_units WHERE lang = ?", (lcode,)).fetchone()[0]
+                translations = conn.execute(
+                    "SELECT target_lang, origin, COUNT(*) FROM corpus_translations WHERE lang = ? "
+                    "GROUP BY target_lang, origin", (lcode,),
                 ).fetchall()
-                d_cnt = conn.execute("SELECT COUNT(*) FROM dict_entries WHERE lang = ?", (lcode,)).fetchone()[0]
-                def_rows = conn.execute(
-                    "SELECT COUNT(*), SUM(CASE WHEN def_vec IS NOT NULL THEN 1 ELSE 0 END) FROM dict_definitions WHERE lang = ?",
-                    (lcode,),
-                ).fetchone()
-                inf_cnt = conn.execute("SELECT COUNT(*) FROM dict_inflections WHERE lang = ?", (lcode,)).fetchone()[0]
-                wf_cnt = conn.execute("SELECT COUNT(*) FROM word_frequencies WHERE lang = ?", (lcode,)).fetchone()[0]
+                counts = {
+                    table: int(conn.execute(f"SELECT COUNT(*) FROM {table} WHERE lang = ?", (lcode,)).fetchone()[0])
+                    for table in ("dict_entries", "dict_inflections", "word_frequencies")
+                }
                 per_lang[lcode] = {
-                    "corpus_units": int(units[0] or 0),
-                    "corpus_vectors": int(units[1] or 0),
-                    "translations_total": sum(int(r[2]) for r in tr_rows),
-                    "translation_vectors": sum(int(r[3] or 0) for r in tr_rows),
-                    "translations_by_target_origin": {
-                        f"{r[0]}:{r[1]}": int(r[2]) for r in tr_rows
-                    },
-                    "dict_entries": int(d_cnt or 0),
-                    "dict_definitions": int(def_rows[0] or 0),
-                    "dict_vectors": int(def_rows[1] or 0),
-                    "dict_inflections": int(inf_cnt or 0),
-                    "word_frequencies": int(wf_cnt or 0),
+                    "corpus_units": int(units),
+                    "translations_total": sum(int(row[2]) for row in translations),
+                    "translations_by_target_origin": {f"{row[0]}:{row[1]}": int(row[2]) for row in translations},
+                    **counts,
                 }
 
-            src_sql = "SELECT source_slug, langs, unit_count, translation_count, dict_entry_count, license FROM sources"
+            src_sql = "SELECT source_slug, langs, unit_count, translation_count, dict_entry_count FROM sources"
             src_rows = conn.execute(f"{src_sql} ORDER BY (unit_count + dict_entry_count) DESC LIMIT 40").fetchall()
             sources = [
                 {
@@ -1929,15 +1845,12 @@ class SouthEstonianStore:
                     "unit_count": int(s[2]),
                     "translation_count": int(s[3]),
                     "dict_entry_count": int(s[4]),
-                    "license": s[5],
-                    **source_attribution(s[0]),
                 }
                 for s in src_rows
                 if (norm_lang is None or norm_lang in _parse_json_list(s[1]))
             ][:20]
 
             return {
-                "db_path": str(self.db_path),
                 "size_mb": round(self.db_path.stat().st_size / 1_000_000, 2),
                 "languages": per_lang,
                 "top_sources": sources,

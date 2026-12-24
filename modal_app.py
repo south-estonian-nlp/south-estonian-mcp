@@ -35,20 +35,20 @@ image = (
         "hfst hfst-ospell cg3 divvun-gramcheck",
         "rm -rf /var/lib/apt/lists/*",
     )
-    .pip_install("mcp>=1.0.0", "libsql>=0.1.11")
+    .pip_install("mcp>=1.10", "libsql>=0.1.11", "numpy>=1.26,<3", "pyhfst>=1.4.1", "uvicorn")
     # Point config + Giella wrappers at the Volume-mounted data (see /data below).
     .env(
         {
             "PYTHONPATH": "/app/src",
             "VRO_SOUTH_ESTONIAN_DB": "/data/south_estonian_public.db",
             "VRO_GIELLA_SHARE_DIR": "/data/giella-share",
+            "VRO_WORDNET_XML": "/data/lewn-public.xml",
             "VRO_MODELS_DIR": "/data/models",
         }
     )
     # App code (small) is added last so Modal can mount it efficiently at startup.
     .add_local_dir("src", "/app/src")
     .add_local_dir("src/vro_mcp/resources", "/app/resources")
-    .add_local_dir("tools/giella/bin", "/app/tools/giella/bin")
 )
 
 app = modal.App(APP_NAME)
@@ -81,7 +81,7 @@ def hydrate_release_data(
     data_edition: str = "research",
     data_rev: str = "v1",
     giella_repo: str = "south-estonian-nlp/south-estonian-giellalt",
-    giella_rev: str = "giella-v3.2",
+    giella_rev: str = "giella-v3.5",
 ):
     data_root = Path("/data")
     db_path = data_root / "south_estonian_public.db"
@@ -113,11 +113,18 @@ def hydrate_release_data(
     else:
         print("Public dataset already exists; skipping release download.")
 
-    if force or not giella_root.exists():
+    if wordnet_path.exists():
+        from vro_mcp.south_estonian_wordnet import SouthEstonianWordNet
+
+        SouthEstonianWordNet(wordnet_path).ensure_index()
+
+    giella_marker = data_root / ".giella-release"
+    if force or not giella_marker.exists() or giella_marker.read_text().strip() != giella_rev:
         base_url = f"https://huggingface.co/{giella_repo}/resolve/{giella_rev}/giella"
         for lang in ("vro", "seto", "mulgi"):
             (giella_root / "giella" / lang).mkdir(parents=True, exist_ok=True)
-            for fst in ("analyser-gt-norm.hfstol", "analyser-gt-desc.hfstol", "generator-gt-norm.hfstol"):
+            for fst in ("analyser-gt-norm.hfstol", "analyser-gt-desc.hfstol", "generator-gt-norm.hfstol",
+                        "hyphenator-gt-desc.hfstol"):
                 urllib.request.urlretrieve(
                     f"{base_url}/{lang}/{fst}",
                     giella_root / "giella" / lang / fst,
@@ -127,7 +134,13 @@ def hydrate_release_data(
                 f"{base_url}/{lang}/{lang}.zhfst",
                 giella_root / "voikko" / "3" / f"{lang}.zhfst",
             )
-        print("GiellaLT v3.2 artifacts are present in the Modal Volume.")
+            (giella_root / "voikko" / "4").mkdir(parents=True, exist_ok=True)
+            urllib.request.urlretrieve(
+                f"{base_url}/{lang}/{lang}.zcheck",
+                giella_root / "voikko" / "4" / f"{lang}.zcheck",
+            )
+        giella_marker.write_text(giella_rev + "\n")
+        print(f"GiellaLT {giella_rev} artifacts are present in the Modal Volume.")
     else:
         print("GiellaLT artifacts already exist; skipping download.")
 
@@ -143,7 +156,7 @@ def hydrate_release():
         data_edition=os.getenv("VRO_DATA_EDITION", "research"),
         data_rev=os.getenv("VRO_DATA_REV", "v1"),
         giella_repo=os.getenv("VRO_GIELLA_HF_REPO", "south-estonian-nlp/south-estonian-giellalt"),
-        giella_rev=os.getenv("VRO_GIELLA_HF_REVISION", "giella-v3.2"),
+        giella_rev=os.getenv("VRO_GIELLA_HF_REVISION", "giella-v3.5"),
     )
 
 
