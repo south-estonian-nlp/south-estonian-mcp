@@ -1213,7 +1213,7 @@ class VroTools:
             return {"error": "invalid_parameter", "detail": str(exc)}
         try:
             result = self.correction_suggester.suggest_correction(form, lang=canon_lang)
-        except sqlite3.Error as exc:
+        except (FileNotFoundError, sqlite3.Error) as exc:
             return self._db_unavailable("south_estonian", self.settings.south_estonian_db, exc)
         if result.get("valid") is not False:
             return result

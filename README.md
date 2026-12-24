@@ -14,17 +14,17 @@
   <a href="https://github.com/south-estonian-nlp/south-estonian-mcp/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/south-estonian-nlp/south-estonian-mcp/ci.yml?branch=main&style=flat-square&label=CI&labelColor=18181B" alt="CI Status" /></a>
   <a href="https://modelcontextprotocol.io"><img src="https://img.shields.io/badge/MCP-COMPATIBLE-D91C2B?style=flat-square&labelColor=18181B" alt="MCP Compatible" /></a>
   <a href="https://www.python.org/downloads/"><img src="https://img.shields.io/badge/PYTHON-3.11%2B-FAF8F4?style=flat-square&labelColor=18181B" alt="Python 3.11+" /></a>
-  <a href="https://github.com/south-estonian-nlp/south-estonian-mcp/blob/main/LICENSE"><img src="https://img.shields.io/badge/LICENSE-MIT-D91C2B?style=flat-square&labelColor=18181B" alt="MIT License" /></a>
+  <a href="https://github.com/south-estonian-nlp/south-estonian-mcp/blob/main/LICENSE"><img src="https://img.shields.io/badge/LICENSE-MIT%20%2B%20APACHE--2.0-D91C2B?style=flat-square&labelColor=18181B" alt="MIT and Apache-2.0 licences" /></a>
   <a href="https://huggingface.co/datasets/south-estonian-nlp/south-estonian-mcp-data"><img src="https://img.shields.io/badge/DATASET-HF%20v1.1-FAF8F4?style=flat-square&labelColor=18181B" alt="Dataset HF v1.1" /></a>
-  <a href="https://huggingface.co/south-estonian-nlp/south-estonian-giellalt"><img src="https://img.shields.io/badge/GIELLALT-v3.2%20FST-D91C2B?style=flat-square&labelColor=18181B" alt="GiellaLT v3.5 FST" /></a>
-  <a href="#quick-start"><img src="https://img.shields.io/badge/OFFLINE-NO%20API%20KEYS-FAF8F4?style=flat-square&labelColor=18181B" alt="Offline No API Keys" /></a>
+  <a href="https://huggingface.co/south-estonian-nlp/south-estonian-giellalt"><img src="https://img.shields.io/badge/GIELLALT-v3.5%20FST-D91C2B?style=flat-square&labelColor=18181B" alt="GiellaLT v3.5 FST" /></a>
+  <a href="#quick-start"><img src="https://img.shields.io/badge/LOCAL-NO%20API%20KEYS-FAF8F4?style=flat-square&labelColor=18181B" alt="Runs locally, no API keys" /></a>
 </p>
 
 <p>
   <a href="#live-demos"><b>Live Demos</b></a> &nbsp;·&nbsp;
   <a href="#quick-start"><b>Quick Start</b></a> &nbsp;·&nbsp;
   <a href="#language-coverage"><b>Coverage</b></a> &nbsp;·&nbsp;
-  <a href="#mcp-tools--resources"><b>Tools (25)</b></a> &nbsp;·&nbsp;
+  <a href="#mcp-tools--resources"><b>Tools (26)</b></a> &nbsp;·&nbsp;
   <a href="#hosting"><b>Hosting</b></a> &nbsp;·&nbsp;
   <a href="#datasets--licensing"><b>Datasets &amp; Licenses</b></a>
 </p>
@@ -37,7 +37,7 @@
 
 Low-resource Finnic languages — **Võro, Seto, Mulgi, Tartu**, and the historical/endangered varieties **Leivu, Lutsi, and Kraasna** — suffer from heavy LLM hallucination and silent **Standard Estonian leakage**.
 
-**South Estonian MCP** connects **Claude Code, Claude Desktop, Codex CLI, Cursor, ChatGPT**, and any other [Model Context Protocol](https://modelcontextprotocol.io) client to a local, verifiable linguistic stack — **completely offline, with zero API keys or GPU required** for the base install.
+**South Estonian MCP** connects **Claude Code, Claude Desktop, Codex CLI, Cursor, ChatGPT**, and any other [Model Context Protocol](https://modelcontextprotocol.io) client to a local, verifiable linguistic stack — **no API keys or GPU required**. After setup everything runs on your computer, except `translate_mt`: by default it sends Võro translations to TartuNLP. To keep the text on your computer, install the offline translation model and ask for `backend="local"`.
 
 <div align="center">
 
@@ -104,8 +104,8 @@ What comes from where:
 | Better spelling suggestions | optional system package `hfst-ospell` (in the Docker image) |
 | Grammar rules (Võro, Seto, Mulgi) | inside the pip package; they need the files from `setup --giella` |
 | Native Divvun checker in `grammar_check` | optional program `divvun-checker` (in the Docker image for Intel/AMD); `setup --giella` then fetches its rule files for Võro, Seto and Mulgi (190 MB). Without it, `grammar_check` uses the built-in rules |
-| Online translation (Neurotõlge) | nothing to install; sends the text to TartuNLP |
-| Offline translation | `pip install 'south-estonian-mcp[local-mt]'`, then `setup --mt` |
+| Online translation (Neurotõlge) | nothing to install; sends the text to TartuNLP (the default for Võro) |
+| Offline translation | `pip install 'south-estonian-mcp[local-mt]'`, then `setup --mt`; used for Seto, with `backend="local"`, or when the online service fails |
 | Search by meaning | `pip install 'south-estonian-mcp[semantic]'`, then `setup --semantic` |
 
 ### Docker
@@ -208,6 +208,7 @@ Two `v1.1` dataset editions are hosted on Hugging Face ([`south-estonian-nlp/sou
 | Component | Edition / Tag | Scope &amp; Terms | Notes |
 | :--- | :---: | :---: | :--- |
 | **Project Code** | `v0.2.0` | **MIT** | Python server, scripts, docs, tests, Modal app ([LICENSE](https://github.com/south-estonian-nlp/south-estonian-mcp/blob/main/LICENSE)) |
+| **Language Identification Model** | in the package | **Apache-2.0** | Weights of [south-estonian-langid](https://huggingface.co/south-estonian-nlp/south-estonian-langid) |
 | **Open Dataset** | `v1.1` / `open` | **Noncommercial** *(open licences incl. CC BY-NC-SA 4.0)* | 87,199 dict entries, 354,704 sentences, 77,462 human parallel pairs, `voyage-4-large` vectors. No scraped website text. Install: `south-estonian-mcp setup --edition open` |
 | **Research Dataset** *(default)* | `v1.1` / `research` | **Noncommercial research only** | The open dataset plus 24 captured website sources whose reuse terms are unknown: 87,199 dict entries, 362,437 sentences, 78,303 human parallel pairs, `voyage-4-large` vectors |
 | **South Estonian WordNet** | `LE-WordNet v0.1.1` | **CC BY 4.0** *(source dictionaries keep their own terms)* | Bundled `lewn-public.xml`: 265,319 senses for 64,882 concepts, linked to Estonian Wordnet 2.7.0 &amp; Open English WordNet / CILI |
