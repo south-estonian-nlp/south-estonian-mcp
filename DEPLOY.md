@@ -6,8 +6,8 @@ The deploy script reads settings from `.env.public` and saves the generated
 route there. Treat the route as a credential.
 
 After authenticating the Modal CLI, use `make deploy-release` to hydrate the
-volume from GitHub and deploy. Set `VRO_DATA_TAG` or `VRO_GIELLA_TAG` to
-select a specific release. For a locally built dataset, use `make deploy-local`.
+volume from Hugging Face and deploy. Set `VRO_DATA_EDITION` (`research` or
+`open`), `VRO_DATA_REV` or `VRO_GIELLA_HF_REVISION` to select a release. For a locally built dataset, use `make deploy-local`.
 Use `make deploy-none` for a code-only update after the volume is ready.
 
 Use these commands to update a deployment and keep the existing Modal secret.
@@ -20,9 +20,8 @@ modal deploy modal_app.py
 The public database uses `/data/south_estonian_public.db`. It can be installed
 alongside the earlier dataset. Existing GiellaLT artifacts live in
 `/data/giella-share`. The data packaging and upload paths validate the public database before publication.
-The default is the noncommercial `data-v6-nc` edition. The deploy command
-downloads the selected dataset when its release tag changes. Set
-`VRO_DATA_TAG=data-v2` for the earlier edition.
+The default is the noncommercial `research` edition. The deploy command
+downloads the selected dataset when its edition or revision changes.
 
 The default hosted image supports full-text search and the existing translation
 API. To enable semantic search in your deployment, install the semantic Python

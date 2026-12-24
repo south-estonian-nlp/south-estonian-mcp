@@ -15,4 +15,4 @@ Leivu is a precious, severely endangered South Estonian language island document
 2. Lookup lexical entries & Latvian/Estonian glosses: `lookup_words(words, lang="leivu")` (includes `eki_ems_dictionary`, `eki_vms_dictionary`, `leivu_eestijuured_vocabulary`, `dictionary_pairs`).
 3. Use `find_cognates(word, lang="leivu")` and `search_dictionary_semantic(query, lang="leivu")` to bridge Leivu forms with Võro/Lutsi/Kraasna cognates.
 4. Search all attested examples & translations: `search_parallel_examples(query, lang="leivu", mode="hybrid")` and `search_corpus(query, lang="leivu", mode="hybrid")`.
-5. Validate purity with `check_purity_with_rules(text=draft, lang="leivu")` and `classify_language(draft, source_lang_prior="leivu")`.
+5. Validate purity with `check_purity(text=draft, lang="leivu")` and `classify_language(draft, source_lang_prior="leivu")`.

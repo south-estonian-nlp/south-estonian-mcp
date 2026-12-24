@@ -9,10 +9,19 @@ from typing import TypedDict
 # Restrict the check to adjacent words at the start of a simple clause.
 _OPENING_PAIR = re.compile(r"(?:\A|(?<=[.!?])\s+)\s*([^\s.,!?;:]+)[ \t]+([^\s.,!?;:]+)")
 _PROFILES = {
+    "vro": ("olõma", {"Sg1": "olõ", "Sg2": "olõt"}),
     "mulgi": ("olema", {"Sg1": "ole", "Sg2": "olet"}),
     "seto": ("olõma", {"Sg1": "olõ", "Sg2": "olõt"}),
 }
-_PRONOUNS = {"mina+Pron+Pers+Sg1+Nom": "Sg1", "sina+Pron+Pers+Sg2+Nom": "Sg2"}
+# Clause-initial words that can only be pronouns before a form of "to be", even when
+# the analysers list other readings. Mulgi "sa" and "sia" can also be nouns (sia "pig").
+_PRONOUNS = {
+    "vro": {"ma": "Sg1", "maq": "Sg1", "mina": "Sg1", "sa": "Sg2", "saq": "Sg2", "sina": "Sg2"},
+    "seto": {"ma": "Sg1", "mina": "Sg1", "sa": "Sg2", "sina": "Sg2"},
+    "mulgi": {"ma": "Sg1", "mia": "Sg1", "mina": "Sg1", "sina": "Sg2"},
+}
+# Spelling and dialect marks that do not change the person of a verb reading.
+_MARKS = re.compile(r"\+(?:Err|Use)/[^+]+")
 _OTHER_PERSONS = {
     "Sg1": frozenset({"Sg2", "Sg3", "Pl3"}),
     "Sg2": frozenset({"Sg3", "Pl3"}),
@@ -44,13 +53,10 @@ def copula_findings(
     previous_start = 0
     start = 0
     for subject, verb, match in pairs:
-        subject_readings = analyses.get(subject, set())
-        if len(subject_readings) != 1:
-            continue
-        person = _PRONOUNS.get(next(iter(subject_readings)))
+        person = _PRONOUNS[lang].get(subject)
         if person is None:
             continue
-        verb_readings = analyses.get(verb, set())
+        verb_readings = {_MARKS.sub("", reading) for reading in analyses.get(verb, set())}
         if not verb_readings or not all(
             reading.startswith(prefix) and reading.removeprefix(prefix) in _OTHER_PERSONS[person]
             for reading in verb_readings

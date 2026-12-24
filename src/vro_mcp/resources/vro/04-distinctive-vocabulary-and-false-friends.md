@@ -30,4 +30,4 @@
 ## Orthographic False-Friend Reminders
 - `-s` on finite verbs (`eläs`, `kirotas`, `mõtlõs`) is usually **present 3sg**, not past.
 - Final `-q` on `mõtsaq` ("forests") vs `võtaq` ("take!") vs `tetäq` ("to do") vs `olõq` (connegative stem) has four distinct syntactic functions determined by clause role.
-- When uncertain about lexical items or inflections, query `lookup_word`, `analyze_word`, `lookup_words`, and `find_cognates` before coining calques.
+- When uncertain about lexical items or inflections, query `lookup_words`, `analyze_word`, and `find_cognates` before coining calques.

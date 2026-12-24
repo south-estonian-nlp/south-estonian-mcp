@@ -1,0 +1,9 @@
+# HTTP server on http://localhost:8000/mcp. First run: docker compose run --rm mcp setup
+services:
+  mcp:
+    build: .
+    command: serve
+    ports: ["127.0.0.1:8000:8000"]
+    volumes: ["data:/data"]
+volumes:
+  data:

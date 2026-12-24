@@ -15,21 +15,26 @@ class CopulaAgreementTests(unittest.TestCase):
     def test_profile_findings_with_existing_analysers(self) -> None:
         for lang, subject, correction, matching, ambiguous in (
             ("mulgi", "Mia", "ole", "Mia ole kodun.", "Sia om kodun."),
-            ("seto", "Mina", "olõ", "Mina olõ kotoh.", "Ma om kotoh."),
+            ("seto", "Ma", "olõ", "Ma olõ kotoh.", "Nimä omma kotoh."),
+            ("vro", "Ma", "olõ", "Ma olõ koton.", "Nimä omma koton."),
         ):
             with self.subTest(lang=lang):
                 if not self.tools.giella.availability(lang=lang)["grammar"]["available"]:
                     self.skipTest(f"{lang} GiellaLT analyser unavailable")
+                self.enterContext(patch.object(
+                    self.tools.giella, "_divvun_availability", return_value={"available": False}))
                 text = f"😀. {subject} om. {subject} OM."
                 start = len(f"😀. {subject} ".encode("utf-16-le")) // 2
                 result = self.tools.grammar_check(text, lang=lang, limit=1)
+                self.assertEqual(list(result.pop("rules")), ["agreement"])
+                self.assertIn("om", result["errors"][0].pop("message"))
                 self.assertEqual(
                     result,
                     {
                         "errors": [{
                             "word": "om",
                             "span": [start, start + 2],
-                            "code": "copula-agreement",
+                            "code": "agreement",
                             "suggestions": [correction],
                         }],
                         "returned": 1,
@@ -37,16 +42,19 @@ class CopulaAgreementTests(unittest.TestCase):
                     },
                 )
                 second_person = self.tools.grammar_check("Sina OM.", lang=lang)
-                self.assertEqual(second_person["errors"][0]["suggestions"], [f"{correction}t".upper()])
+                self.assertIn(f"{correction}t".upper(), second_person["errors"][0]["suggestions"])
                 for control in (matching, ambiguous, f"{subject} xyzzy.", f"{subject}, om."):
                     self.assertEqual(self.tools.grammar_check(control, lang=lang)["errors"], [])
 
     def test_analyser_failure_is_reported(self) -> None:
-        with patch.object(self.tools.giella, "analyze_words", return_value={
-            "available": True,
-            "exit_code": 1,
-            "stderr": "analyser failed",
-        }):
+        with (
+            patch.object(self.tools.giella, "_divvun_availability", return_value={"available": False}),
+            patch.object(self.tools.giella, "analyze_words", return_value={
+                "available": True,
+                "exit_code": 1,
+                "stderr": "analyser failed",
+            }),
+        ):
             result = self.tools.grammar_check("Mia om.", lang="mulgi")
         self.assertFalse(result["available"])
         self.assertEqual(result["error"], "grammar_analyzer_failed")

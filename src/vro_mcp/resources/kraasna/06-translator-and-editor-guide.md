@@ -16,4 +16,4 @@ Kraasna is a documented eastern South Estonian language island (historically aro
 2. Lookup attested dictionary entries: `lookup_words(words, lang="kraasna")`.
 3. Bridge sparse coverage via eastern South Estonian relatives: `find_cognates(word, lang="kraasna")` and `search_dictionary_semantic(query, lang="kraasna")`.
 4. Search all attested parallel and corpus examples: `search_parallel_examples(query, lang="kraasna", mode="hybrid")` and `search_corpus(query, lang="kraasna", mode="hybrid")`.
-5. Validate proposed Kraasna forms with `check_purity_with_rules(text=draft, lang="kraasna")` and `classify_language(draft, source_lang_prior="kraasna")`.
+5. Validate proposed Kraasna forms with `check_purity(text=draft, lang="kraasna")` and `classify_language(draft, source_lang_prior="kraasna")`.

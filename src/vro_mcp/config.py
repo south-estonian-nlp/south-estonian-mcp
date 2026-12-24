@@ -52,7 +52,6 @@ class Settings:
 
 def load_settings() -> Settings:
     data_dir = _default_data_dir()
-    giella_bin = REPO_ROOT / "tools" / "giella" / "bin"
     return Settings(
         south_estonian_db=_path_from_env("VRO_SOUTH_ESTONIAN_DB", data_dir / "south_estonian_public.db"),
         models_dir=_path_from_env("VRO_MODELS_DIR", REPO_ROOT / "models" if (REPO_ROOT / "models").is_dir() else data_dir / "models"),
@@ -62,10 +61,10 @@ def load_settings() -> Settings:
             "VRO_NEUROTOLGE_BASE_URL",
             "https://api.tartunlp.ai/translation/v2",
         ),
-        analyzer_cmd=_str_from_env("VRO_ANALYZER_CMD", str(giella_bin / "analyze-vro")),
-        generator_cmd=_str_from_env("VRO_GENERATOR_CMD", str(giella_bin / "generate-vro")),
-        speller_cmd=_str_from_env("VRO_SPELLER_CMD", str(giella_bin / "spellcheck-vro")),
-        grammar_cmd=_str_from_env("VRO_GRAMMAR_CMD", str(giella_bin / "grammar-check-vro")),
+        analyzer_cmd=_str_from_env("VRO_ANALYZER_CMD", ""),
+        generator_cmd=_str_from_env("VRO_GENERATOR_CMD", ""),
+        speller_cmd=_str_from_env("VRO_SPELLER_CMD", ""),
+        grammar_cmd=_str_from_env("VRO_GRAMMAR_CMD", ""),
         giella_share_dir=_path_from_env("VRO_GIELLA_SHARE_DIR", data_dir / "giella-share"),
         wordnet_xml=_path_from_env("VRO_WORDNET_XML", data_dir / "lewn-public.xml"),
     )

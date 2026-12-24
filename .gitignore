@@ -13,8 +13,8 @@ __pycache__/
 .agents/
 AGENTS.md
 
-# data/ is populated by scripts/fetch_data.sh (datasets) and
-# scripts/install_giella_artifacts.sh (Giella models); nothing in it is tracked.
+# data/ is populated by `south-estonian-mcp setup` (datasets, Giella models) and
+# scripts/install_giella_artifacts.sh; nothing in it is tracked.
 data/
 *.sqlite-shm
 *.sqlite-wal

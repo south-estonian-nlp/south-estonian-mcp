@@ -1,17 +1,20 @@
 from __future__ import annotations
 
+import functools
+import inspect
 import os
-from pathlib import Path
+import sys
+from collections.abc import Callable
 from typing import Any, Literal
 
 from .config import load_settings
-from .south_estonian_wordnet import SouthEstonianWordNet, WordNetRelation
+from .output import DEFAULT_MAX_CHARS, dumps, fit
+from .south_estonian_wordnet import WordNetRelation
 from .tools import VroTools
 
 
 settings = load_settings()
 tools = VroTools(settings)
-REPO_ROOT = Path(__file__).resolve().parents[2]
 
 SouthEstonianLang = Literal["vro", "seto", "mulgi", "tartu", "leivu", "lutsi", "kraasna"]
 GiellaLang = Literal["vro", "mulgi", "seto"]
@@ -99,9 +102,33 @@ def create_server() -> Any:
 
         mcp = _CompatMCPServer("south-estonian-mcp")
 
-    def _tool(*, network: bool = False) -> Any:
-        ann = readonly_network if network else readonly_local
-        return mcp.tool(annotations=ann) if ann is not None else mcp.tool()
+    def _tool(*, network: bool = False, capped: bool = False) -> Callable[[Callable[..., dict[str, Any]]], Any]:
+        """Register a tool that answers with compact JSON text.
+
+        `capped` tools get a `max_chars` argument and drop whole results, never
+        parts of one, when the answer is longer.
+        """
+
+        def register(function: Callable[..., dict[str, Any]]) -> Any:
+            @functools.wraps(function)
+            def run(*args: Any, **kwargs: Any) -> str:
+                max_chars = kwargs.pop("max_chars", DEFAULT_MAX_CHARS)
+                result = function(*args, **kwargs)
+                return fit(result, max(1000, int(max_chars))) if capped else dumps(result)
+
+            signature = inspect.signature(function, eval_str=True)
+            parameters = list(signature.parameters.values())
+            if capped:
+                parameters.append(inspect.Parameter(
+                    "max_chars", inspect.Parameter.KEYWORD_ONLY, default=DEFAULT_MAX_CHARS, annotation=int,
+                ))
+            run.__signature__ = signature.replace(parameters=parameters, return_annotation=str)  # type: ignore[attr-defined]
+            run.__annotations__ = {item.name: item.annotation for item in parameters} | {"return": str}
+            del run.__wrapped__
+            annotations = readonly_network if network else readonly_local
+            return mcp.tool(annotations=annotations, structured_output=False)(run)
+
+        return register
 
     @mcp.resource(
         "vro://grammar/noun-cases",
@@ -171,37 +198,34 @@ def create_server() -> Any:
             raise ValueError(res.get("detail") or res.get("error") or "Resource not found.")
         return res["content"]
 
-    @_tool()
+    @_tool(capped=True)
     def lookup_words(
         words: str | list[str],
         lang: SouthEstonianLang | None = None,
         target_lang: TargetLang | None = None,
         include_inflections: bool = True,
         include_examples: bool = True,
-        include_raw: bool = False,
+        change_to_raw: bool = False,
         include_paradigm: bool = False,
+        include_urls: bool = False,
         limit: int | None = None,
         source_slug: str | None = None,
     ) -> dict[str, Any]:
         """
-        Look up one or up to 15 words/forms/glosses across the unified South
-        Estonian dictionary (vro, seto, mulgi, tartu, leivu, lutsi, kraasna).
-        `limit` applies per searched word: defaults to 10 for a single word
-        (max 50) and 3 per word when batching (max 10 per word). Set
-        `include_inflections=False` and/or `include_examples=False` for lower
-        context usage when batching. Matches exact headwords, inflected forms
-        (including Lutsi UPA & practical paradigms), reverse `et`/`en`/`lv`
-        definitions, and FTS5 fallback. Use `lang` to filter entries and
-        `target_lang` to filter definitions.
-        Võro Wikipedia entries (`fiu_vrowiki_dictionary`) include the article
-        revision in `source_url`, linked Estonian and/or English glosses, and
-        the first Võro sentence in `notes` when available. Set `source_slug` to search
-        within a specific dictionary source.
-        Set `include_paradigm=True` to include model forms for an entry's
-        recorded inflection type when a matching reference exists. Model forms
-        are omitted by default. Set `include_raw=True`
-        to inspect original unparsed dictionary strings (`raw_entry` and
-        `raw_inflections`) when parsed fields look suspicious.
+        Look up 1 to 15 words, inflected forms or Estonian/English/Latvian glosses
+        in the South Estonian dictionaries. What several dictionaries say about one
+        headword is joined into a single entry: `sources` names them, and a
+        definition lists its own `sources` when they differ.
+        `matched_via` tells how an entry was found: `lemma` means the word is an
+        inflected form of it (`lätsiq` -> `minemä`), `spelling` another spelling of it.
+        `_base_forms` lists the dictionary form when that variety has no entry for it.
+        `limit` is per word: 10 for one word (max 50), 3 when batching (max 10).
+        For short answers set `include_inflections=False` and
+        `include_examples=False`. `lang` filters entries, `target_lang` filters
+        definitions, `source_slug` searches one dictionary, `include_paradigm`
+        adds the model forms of the recorded inflection type, `include_urls` adds
+        source links. `change_to_raw=True` returns each dictionary's entry
+        separately as it was written in the source, instead of the parsed entry.
         """
         return tools.lookup_words(
             words,
@@ -209,18 +233,20 @@ def create_server() -> Any:
             target_lang=target_lang,
             include_inflections=include_inflections,
             include_examples=include_examples,
-            include_raw=include_raw,
+            change_to_raw=change_to_raw,
             include_paradigm=include_paradigm,
+            include_urls=include_urls,
             limit=limit,
             source_slug=source_slug,
         )
 
-    @_tool()
+    @_tool(capped=True)
     def search_dictionary_semantic(
         query: str,
         lang: SouthEstonianLang | None = None,
         target_lang: TargetLang | None = None,
         limit: int = 10,
+        include_urls: bool = False,
     ) -> dict[str, Any]:
         """
         Hybrid semantic (offline Voyage-4-Nano + libSQL DiskANN) and FTS5
@@ -232,29 +258,30 @@ def create_server() -> Any:
             lang=lang,
             target_lang=target_lang,
             limit=limit,
+            include_urls=include_urls,
         )
 
-    @_tool()
+    @_tool(capped=True)
     def find_cognates(
-        word: str | None = None,
+        word: str,
         lang: SouthEstonianLang | None = None,
-        concept: str | None = None,
-        limit: int = 15,
+        limit: int = 10,
     ) -> dict[str, Any]:
         """
-        Find cross-dialect equivalents across Võro, Seto, Mulgi, Tartu, Leivu,
-        Lutsi, and Kraasna sharing an Estonian or English concept gloss. Splits
-        results into `cognates` (shared-stem cognates accounting for common
-        South Estonian sound correspondences) and `semantic_equivalents`, with
-        `entry_id` and `source_slug` on each item. Pass a dialect `word` (with
-        optional `lang`) and/or a direct `concept`.
+        Compare a word across Võro, Seto, Mulgi, Tartu, Leivu, Lutsi and Kraasna.
+        For every meaning, `cognates` are words of other varieties with a similar
+        stem, `same_meaning` are their other words for it, and `synonyms` are words
+        of the variety of `word` itself. `basis` tells whether the match comes
+        from a shared dictionary gloss or from the experimental WordNet. Stem
+        similarity is a heuristic, not an etymology. `word` can also be an
+        Estonian or English meaning.
         """
-        return tools.find_cognates(word=word, lang=lang, concept=concept, limit=limit)
+        return tools.find_cognates(word, lang=lang, limit=limit)
 
-    wordnet = SouthEstonianWordNet(settings.wordnet_xml)
+    wordnet = tools.wordnet
     if wordnet.available():
 
-        @_tool()
+        @_tool(capped=True)
         def lookup_south_estonian_wordnet(
             word: str,
             lang: SouthEstonianLang,
@@ -268,13 +295,12 @@ def create_server() -> Any:
             (EstWN 2.7) and English (OEWN 2024) definitions. Use a dictionary
             lemma for inflected forms. Limit up to 50 senses.
 
-            WARNING: LE-WordNet is an experimental resource and may contain
-            sense-mapping or lemma mistakes. Cross-check important forms and
-            meanings with `lookup_words` or `search_corpus`.
+            Senses shared by more varieties come first. The data is experimental:
+            check important forms with `lookup_words` or `search_corpus`.
             """
             return wordnet.lookup(word, lang, pos, limit)
 
-        @_tool()
+        @_tool(capped=True)
         def get_south_estonian_wordnet_relations(
             synset_id: str,
             lang: SouthEstonianLang,
@@ -286,19 +312,35 @@ def create_server() -> Any:
             Pass a synset_id from lookup_south_estonian_wordnet and the same
             variety. Defaults to all three relation types. Limit up to 50 targets.
 
-            WARNING: LE-WordNet is an experimental resource and may contain
-            sense-mapping or relation mistakes. Cross-check important forms and
-            meanings with `lookup_words` or `search_corpus`.
+            The data is experimental: check important forms with `lookup_words`.
             """
             return wordnet.relations(synset_id, lang, relation, limit)
 
-    @_tool()
+    @_tool(capped=True)
+    def find_word_combinations(
+        word: str,
+        lang: SouthEstonianLang = "vro",
+        limit: int = 10,
+    ) -> dict[str, Any]:
+        """
+        Find the words most often used together with one word, to choose a natural
+        phrase instead of translating word by word (`nõvvo` -> `andma`, `küsümä`).
+        All forms of the word are counted. Each result has the base form of the
+        other word, `count`, the usual `phrases` as written, and an `example`.
+        Counts come from the corpus texts `search_corpus` covers, within 3 words in
+        one clause; `sampled` means only part of the texts with a common word were
+        read. Few or no results mean little text, not that a phrase is wrong.
+        """
+        return tools.find_word_combinations(word, lang=lang, limit=limit)
+
+    @_tool(capped=True)
     def get_word_usage_examples(
         words: str | list[str],
         lang: SouthEstonianLang | None = None,
         limit: int = 5,
         max_snippet_chars: int | None = None,
         expand_inflections: bool = False,
+        include_urls: bool = False,
     ) -> dict[str, Any]:
         """
         Look up attested corpus word frequencies and usage examples for one or
@@ -315,9 +357,10 @@ def create_server() -> Any:
             limit=limit,
             max_snippet_chars=max_snippet_chars,
             expand_inflections=expand_inflections,
+            include_urls=include_urls,
         )
 
-    @_tool()
+    @_tool(capped=True)
     def search_corpus(
         query: str,
         lang: SouthEstonianLang | None = None,
@@ -326,6 +369,7 @@ def create_server() -> Any:
         unit_level: str | None = None,
         include_context: bool = False,
         limit: int = 10,
+        include_urls: bool = False,
     ) -> dict[str, Any]:
         """
         Search monolingual South Estonian corpus units across all 7 languages.
@@ -342,9 +386,10 @@ def create_server() -> Any:
             unit_level=unit_level,
             include_context=include_context,
             limit=limit,
+            include_urls=include_urls,
         )
 
-    @_tool()
+    @_tool(capped=True)
     def search_parallel_examples(
         query: str,
         lang: SouthEstonianLang | None = None,
@@ -353,6 +398,7 @@ def create_server() -> Any:
         origin_filter: str | None = None,
         include_context: bool = False,
         limit: int = 10,
+        include_urls: bool = False,
     ) -> dict[str, Any]:
         """
         Search aligned examples and contextual dictionary pairs across source and
@@ -369,14 +415,14 @@ def create_server() -> Any:
             origin_filter=origin_filter,
             include_context=include_context,
             limit=limit,
+            include_urls=include_urls,
         )
 
     @_tool()
     def word_exists_in_bag(
-        words: str | list[str] | None = None,
+        words: str | list[str],
         lang: SouthEstonianLang | None = None,
         include_languages: bool = False,
-        word: str | list[str] | None = None,
     ) -> dict[str, Any]:
         """
         Fast, low-context check of whether up to 100 word surface forms exist
@@ -384,10 +430,7 @@ def create_server() -> Any:
         or `{word: {"total_count": int, "languages": [...]}}` when
         `include_languages=True`. Existence does not prove standardness.
         """
-        value = words if words is not None else word
-        if value is None:
-            return {"error": "missing_parameter", "detail": "Provide `words` or `word`."}
-        return tools.word_exists_in_bag(value, lang=lang, include_languages=include_languages)
+        return tools.word_exists_in_bag(words, lang=lang, include_languages=include_languages)
 
     @_tool()
     def count_text(text: str) -> dict[str, int]:
@@ -397,7 +440,7 @@ def create_server() -> Any:
         """
         return tools.count_text(text)
 
-    @_tool()
+    @_tool(capped=True)
     def lint_text(
         text: str,
         lang: SouthEstonianLang = "vro",
@@ -407,7 +450,7 @@ def create_server() -> Any:
     ) -> dict[str, Any]:
         """
         Unified draft-checking tool designed for low-context text review. Runs
-        multiple checks in one call: `purity` (Estonian leakage rules),
+        multiple checks in one call: `purity` (see `check_purity`),
         `unknown` (absent from word bag), and GiellaLT checks where available
         (`spell`, `grammar`, `analyzer` for `vro`, `mulgi`, and `seto`).
         Defaults to `["purity", "unknown", "spell", "grammar"]` for those three
@@ -462,23 +505,21 @@ def create_server() -> Any:
 
     @_tool()
     def analyze_word(
-        words: str | list[str] | None = None,
+        words: str | list[str],
         lang: GiellaLang = "vro",
-        word: str | list[str] | None = None,
+        hyphenate: bool = False,
     ) -> dict[str, Any]:
         """
         Surgical morphological analysis via GiellaLT (`vro`, `mulgi`, or `seto`)
         for one or up to 100 words in one pass. Returns `{word: [analysis_strings]}`
-        (empty list = unrecognized). Treat output as guidance.
+        (empty list = unrecognized). `hyphenate=True` adds `_hyphenation` with the
+        syllable breaks (`raa-ma-du-ko-go`). Treat output as guidance.
         """
-        value = words if words is not None else word
-        if value is None:
-            return {"error": "missing_parameter", "detail": "Provide `words` or `word`."}
-        return tools.analyze_word(value, lang=lang)
+        return tools.analyze_word(words, lang=lang, hyphenate=hyphenate)
 
     @_tool()
     def suggest_correction(
-        form: str | None = None, lang: GiellaLang = "vro", word: str | None = None,
+        form: str, lang: GiellaLang = "vro",
     ) -> dict[str, Any]:
         """
         Surgical correction helper for one bad/unknown form (`vro`, `mulgi`, or
@@ -487,10 +528,7 @@ def create_server() -> Any:
         `{"form": ..., "lang": ..., "valid": bool, "alternatives": [...]}` (up
         to 3 ranked alternatives), plus `seen_in_word_bag` for invalid forms.
         """
-        value = form if form is not None else word
-        if value is None:
-            return {"error": "missing_parameter", "detail": "Provide `form` or `word`."}
-        return tools.suggest_correction(value, lang=lang)
+        return tools.suggest_correction(form, lang=lang)
 
     @_tool()
     def generate_forms(
@@ -543,10 +581,14 @@ def create_server() -> Any:
     ) -> dict[str, Any]:
         """
         Sentence-level grammar warnings for `vro`, `mulgi`, and `seto`.
-        Võro uses Divvun. Seto and Mulgi use an experimental present-tense
-        copula agreement rule backed by their own GiellaLT analysers.
-        Returns `word`, `span`, `code`, and up to 3 suggestions per finding
-        (default limit 10, max 50).
+        Uses native GiellaLT Divvun grammar checkers (`.zcheck`) with 27 rules
+        (26 for `mulgi`) covering agreement, negation, infinitives, cases,
+        commas, spacing and spelling when `divvun-checker` is installed, with a
+        pure-FST fallback otherwise. Most rules are experimental and miss many
+        errors, so an empty list does not mean the text is correct.
+        Returns `word`, `span`, `code`, `message` and up to 3 suggestions per
+        finding (default limit 10, max 50). `rules` gives the reason for each
+        rule that marked something and whether it is experimental.
         """
         return tools.grammar_check(text, lang=lang, limit=limit)
 
@@ -561,11 +603,12 @@ def create_server() -> Any:
         top_k: int = 4,
     ) -> dict[str, Any]:
         """
-        Offline South Estonian & Estonian language identifier (`vro`, `seto`,
-        `mulgi`, `tartu`, `leivu`, `lutsi`, `kraasna`, `et`). Uses standalone
-        ensemble by default, or contextual XLM-R + prior ensemble when
-        `context_before`/`context_after`/`source_lang_prior` is provided
-        (set `document_mode=True` for multi-sentence passages).
+        Identify the language of a text: Estonian or a South Estonian variety, and
+        common other languages. The bundled model gives percentages; treat
+        anything under 0.8 as uncertain, above all for short texts and between
+        Võro, Seto and Tartu. `context_before`/`context_after` help with short
+        text. `source_lang_prior`, `mode` and `document_mode` only matter when the
+        larger optional classifier is installed.
         """
         return tools.classify_language(
             text,
@@ -577,29 +620,23 @@ def create_server() -> Any:
             top_k=top_k,
         )
 
-    @_tool()
-    def check_purity_with_rules(
-        words: str | list[str] | None = None,
-        text: str | None = None,
+    @_tool(capped=True)
+    def check_purity(
+        text: str,
         lang: SouthEstonianLang = "vro",
-        mode: Literal["auto", "text", "words"] = "auto",
         detail: bool = False,
         limit: int = 100,
     ) -> dict[str, Any]:
         """
-        Rule-based Standard Estonian leakage and purity check tailored per
-        South Estonian variety. Pass `text` for a low-context scan (`detail=False`
-        returns only flagged words; `detail=True` adds rule hints), or discrete
-        `words` (up to 100) for surgical per-word explanations.
+        Find Standard Estonian words in a text meant to be in `lang`, and report
+        the most likely `language` of the whole text. A word is `flagged` when the
+        variety's analyser does not know it and it has Estonian `evidence`:
+        `ending` (Estonian inflection rules), `estonian_vocabulary` (used in the
+        dataset's Estonian texts, rare in the variety) or `language_id` (model).
+        Recent loans can be flagged by mistake and Estonian words that also exist
+        in the variety are not found. `detail=True` adds hints for the endings.
         """
-        return tools.check_purity_with_rules(
-            words=words,
-            text=text,
-            lang=lang,
-            mode=mode,
-            detail=detail,
-            limit=limit,
-        )
+        return tools.check_purity(text, lang=lang, detail=detail, limit=limit)
 
     @_tool(network=True)
     def translate_mt(
@@ -645,162 +682,6 @@ def create_server() -> Any:
         return tools.get_language_stats(lang=lang)
 
     @_tool()
-    def lookup_word(
-        words: str | list[str] | None = None,
-        word: str | list[str] | None = None,
-        direction: str | None = None,
-        limit: int | None = None,
-    ) -> dict[str, Any]:
-        """
-        Look up one or more words. Pass a single string, or a list of up to 15
-        words to look up many in one call. Output is keyed by input word;
-        each result is a compact concept object with language keys such as en,
-        et, and vro. Direction accepts the standard values en-vro, et-vro,
-        vro-en, and vro-et; directed results include a direction field and only
-        that source/target language pair. Leave direction unset by default for
-        broader coverage; use direction only when that pair is specifically
-        needed.
-        Exact normalized matches are preferred; if none exist, lookup also
-        searches inside stored comma-separated terms such as "church, temple".
-        Accepts either `words` or `word` (alias).
-        """
-        value = words if words is not None else word
-        if value is None:
-            return {"error": "missing_parameter", "detail": "Provide `words` or `word`."}
-        return tools.lookup_legacy_word(value, direction=direction, limit=limit)
-
-    @_tool()
-    def find_usage_examples(
-        words: str | list[str] | None = None,
-        word: str | list[str] | None = None,
-        source_type: str | None = None,
-        limit: int = 3,
-        max_snippet_chars: int | None = None,
-    ) -> dict[str, Any]:
-        """
-        Find real usage snippets from the local Võro corpus. Pass a single
-        word/phrase, or a list of up to 15 words/phrases to search many terms at once.
-        Output is keyed by input word/phrase and contains short text snippets with source attribution.
-        Optional source_type filters: wiki_article for encyclopedia text,
-        parallel_corpus_vro_side for translated/aligned text, and
-        tei_literature for fiction/literature.
-        Set max_snippet_chars to choose the maximum returned snippet length
-        (bounded to 80..1000 characters).
-        Accepts either `words` or `word` (alias).
-        """
-        value = words if words is not None else word
-        if value is None:
-            return {"error": "missing_parameter", "detail": "Provide `words` or `word`."}
-        return tools.find_usage_examples(
-            value,
-            source_type=source_type,
-            limit=limit,
-            max_snippet_chars=max_snippet_chars,
-        )
-
-    @_tool()
-    def lint_estonian_leakage(
-        words: str | list[str] | None = None,
-        word: str | list[str] | None = None,
-    ) -> dict[str, list[dict[str, Any]]]:
-        """
-        In-depth Standard Estonian leakage linter for discrete Võro words. Pass a
-        single word/short phrase, or a list of up to 100 inputs; each input is
-        checked as a whole unit with no tokenization (mirrors word_exists_in_bag
-        and analyze_word). For a larger passage, scan it with find_estonian_leakage
-        first, then pass the flagged words here. It flags Estonian-looking
-        inflectional endings such as -nud, -tud/-dud, -b, -vad, -sse, and -sid,
-        returning severities, messages, and hints. Findings mean "this ending
-        looks Estonian-looking", not proof that the whole word is Estonian.
-        Accepts either `words` or `word` (alias).
-        """
-        value = words if words is not None else word
-        if value is None:
-            return {"error": "missing_parameter", "detail": "Provide `words` or `word`."}
-        return tools.lint_estonian_leakage(value)
-
-    @_tool()
-    def find_estonian_leakage(text: str, limit: int = 200) -> dict[str, Any]:
-        """
-        Tokenize a larger intended-Võro text and return a slim list of surface
-        word forms whose ending looks like Standard Estonian (e.g. -nud, -tud/-dud,
-        -b, -vad, -sse, -sid). Output is deduplicated and frequency-sorted, with no
-        per-rule detail, so it stays small for long text. Pass any flagged word to
-        lint_estonian_leakage for severities, messages, and hints.
-        Flagged means "ending looks Estonian", not proof the word is wrong.
-        """
-        return tools.find_estonian_leakage(text, limit=limit)
-
-    @_tool()
-    def spellcheck_vro(
-        text: str | None = None,
-        words: str | None = None,
-        word: str | None = None,
-        limit: int | None = None,
-    ) -> dict[str, Any]:
-        """
-        Token-level Võro spellcheck with GiellaLT/Divvun. Checks each word form
-        against the speller lexicon and returns {"unknown": [...], "returned": int,
-        "total_unknown": int} with deduplicated unknown words and up to three
-        ranked correction suggestions per word. Returns at most 10 unknown words
-        by default; raise limit up to 50 when checking longer text. Compare
-        returned vs total_unknown to see if more unknown words exist beyond the
-        limit. It does not judge sentence grammar; suggestions may be incomplete
-        or wrong. Accepts `text`, `words`, or `word` (aliases).
-
-        Note: spellcheck_vro, grammar_check_vro, analyze_word, and suggest_correction
-        use related but not identical Giella/Divvun checks. A word may be morphologically
-        analyzable while still being flagged by the speller or grammar checker. Treat
-        spell/grammar results as warnings, not final proof.
-        """
-        value = text if text is not None else (words if words is not None else word)
-        if value is None:
-            return {"error": "missing_parameter", "detail": "Provide `text`, `words`, or `word`."}
-        return tools.spellcheck(value, limit=limit)
-
-    @_tool()
-    def grammar_check_vro(
-        text: str | None = None,
-        words: str | None = None,
-        word: str | None = None,
-        limit: int | None = None,
-    ) -> dict[str, Any]:
-        """
-        Sentence-level Võro grammar check with GiellaLT/Divvun. Returns
-        {"errors": [...], "returned": int, "total_errors": int} with structured
-        error spans when the grammar checker detects issues, including some
-        typos. Each error includes the word, span, compact code, and up to three
-        suggestions. Returns at most 10 errors by default; raise limit up to 50
-        when checking longer text. Compare returned vs total_errors to see if
-        more errors exist beyond the limit. Use as a weak warning signal, not a
-        final authority. Accepts `text`, `words`, or `word` (aliases).
-
-        Note: spellcheck_vro, grammar_check_vro, analyze_word, and suggest_correction
-        use related but not identical Giella/Divvun checks. A word may be morphologically
-        analyzable while still being flagged by the speller or grammar checker. Treat
-        spell/grammar results as warnings, not final proof.
-        """
-        value = text if text is not None else (words if words is not None else word)
-        if value is None:
-            return {"error": "missing_parameter", "detail": "Provide `text`, `words`, or `word`."}
-        return tools.grammar_check(value, limit=limit)
-
-    @_tool(network=True)
-    def translate_vro(text: str, source_lang: str | None = None, target_lang: str | None = None) -> dict[str, Any]:
-        """
-        Translate text to or from Võro with Neurotõlge/TartuNLP. Canonical
-        language codes are the 3-letter API codes: from Võro supports target_lang
-        eng, est, fin, rus, hun, lav, nor; to Võro supports source_lang eng, est,
-        fin, rus, lav, hun, nor. Common 2-letter aliases are also accepted:
-        en->eng, et->est, fi->fin, ru->rus, hu->hun, lv->lav, no/nb->nor.
-        If both source_lang and target_lang are omitted, it defaults to
-        translating from vro to est without giving an error. Successful output
-        omits raw API payloads and source/target languages.
-        """
-        return tools.neurotolge.translate(text, source_lang=source_lang, target_lang=target_lang)
-
-
-    @_tool()
     def check_setup() -> dict[str, Any]:
         """
         Report compact database, Giella, offline ML model, resource, and rules
@@ -812,8 +693,37 @@ def create_server() -> Any:
     return mcp
 
 
+USAGE = """usage: south-estonian-mcp [setup | check | serve]
+
+  (no command)   run the MCP server on stdin/stdout
+  setup          download the dataset and language tools (setup --help for options)
+  check          show which parts are installed
+  serve          run the MCP server over HTTP (HOST, PORT and MCP_PATH variables)
+"""
+
+
 def main() -> None:
-    create_server().run()
+    command = sys.argv[1] if len(sys.argv) > 1 else ""
+    if command == "setup":
+        from .installer import main as setup
+
+        setup(sys.argv[2:])
+    elif command == "check":
+        from .check_setup import main as check
+
+        check()
+    elif command == "serve":
+        import uvicorn
+
+        uvicorn.run(
+            create_server().streamable_http_app(),
+            host=os.getenv("HOST", "127.0.0.1"), port=int(os.getenv("PORT", "8000")),
+        )
+    elif command:
+        print(USAGE, end="")
+        raise SystemExit(0 if command in {"-h", "--help"} else 2)
+    else:
+        create_server().run()
 
 
 if __name__ == "__main__":

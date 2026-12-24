@@ -2,16 +2,11 @@
 .DEFAULT_GOAL := help
 SHELL := /bin/bash
 
-# Release tags. Keep in sync with the VRO_DATA_TAG / VRO_GIELLA_TAG defaults in
-# scripts/fetch_data.sh and scripts/fetch_giella.sh. Override on the command
-# line, e.g. `make release-data DATA_TAG=data-v6-nc`.
-DATA_TAG ?= data-v6-nc
 DATA_ASSET := vro-data.tar.xz
-GIELLA_TAG ?= giella-v1
 GIELLA_ASSET := giella-share.tar.xz
 
 .PHONY: help install data giella giella-build setup test local-url \
-        package-data release-data package-giella release-giella deploy \
+        package-data package-giella deploy \
         deploy-new-secret deploy-local-secret deploy-release deploy-release-force \
         deploy-local deploy-local-force deploy-none undeploy
 
@@ -25,10 +20,10 @@ install: ## Create .venv and install the package
 	.venv/bin/pip install -e .
 
 data: ## Download the SQLite datasets into data/
-	scripts/fetch_data.sh
+	mkdir -p data && .venv/bin/south-estonian-mcp setup --data --force
 
 giella: ## Download the prebuilt GiellaLT artifacts into data/giella-share/
-	scripts/fetch_giella.sh
+	mkdir -p data && .venv/bin/south-estonian-mcp setup --giella --force
 
 giella-build: ## Build the GiellaLT artifacts from source (heavy toolchain)
 	scripts/install_giella_artifacts.sh
@@ -76,20 +71,9 @@ package-data: ## Build the reviewed public dataset release archive
 	  fi; \
 	  tar cJf $(DATA_ASSET) -C data "$${data_files[@]}" -C "$$stage" "$${files[@]}"
 
-release-data: package-data ## Publish the public dataset as a GitHub release (DATA_TAG=...)
-	gh release create $(DATA_TAG) $(DATA_ASSET) \
-	  --title "South Estonian public dataset ($(DATA_TAG))" \
-	  --notes 'Public corpus, human parallel examples, and dictionaries. Check the bundled NOTICE for source-level terms, including the noncommercial terms of the SMUGRI-4 material.'
-
 package-giella: ## Build the giella-share release archive from data/giella-share/
 	test -f data/giella-share/LICENSE || { echo "data/giella-share/LICENSE missing; build with 'make giella-build' first"; exit 1; }
 	tar cJf $(GIELLA_ASSET) -C data/giella-share .
-
-release-giella: package-giella ## Publish the GiellaLT artifacts as a GitHub release (GIELLA_TAG=...)
-	gh release create $(GIELLA_TAG) $(GIELLA_ASSET) \
-	  --title "GiellaLT artifacts ($(GIELLA_TAG))" \
-	  --notes $$'Prebuilt GiellaLT runtime artifacts for the Võro MCP server.\n\n`giella-share.tar.xz`: compiled FSTs, CG grammars, and spellers + LICENSE/NOTICE.\n\nFetch with `scripts/fetch_giella.sh`. GPL-3.0. Sources and corresponding-source commits in the bundled NOTICE.'
-	rm -f $(GIELLA_ASSET)
 
 deploy: ## Deploy to Modal using the secret + settings from .env
 	./scripts/deploy_modal.sh
@@ -100,10 +84,10 @@ deploy-new-secret: ## Generate a fresh secret URL, save it to .env, then deploy
 deploy-local-secret: ## Push the MCP_PATH secret defined in .env to Modal, then deploy
 	LOCAL_SECRET=1 ./scripts/deploy_modal.sh
 
-deploy-release: ## Deploy using GitHub release data, skipping existing files
+deploy-release: ## Deploy using the Hugging Face release, skipping existing files
 	DATA_SOURCE=release ./scripts/deploy_modal.sh
 
-deploy-release-force: ## Deploy and overwrite Modal data from GitHub releases
+deploy-release-force: ## Deploy and overwrite Modal data from the Hugging Face releases
 	DATA_SOURCE=release FORCE_DATA=1 ./scripts/deploy_modal.sh
 
 deploy-local: ## Deploy and upload data from DATA_DIR, defaulting to ./data

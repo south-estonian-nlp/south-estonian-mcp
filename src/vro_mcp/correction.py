@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -8,7 +7,6 @@ from .giella import GiellaAdapter
 from .tokenization import tokenize
 
 
-SPELLING_SUGGESTION_RE = re.compile(r"^(.+?)\s+([0-9]+(?:\.[0-9]+)?)$")
 VERB_INF_TAGS = ("+V+Inf/mA", "+V+Inf")
 
 
@@ -45,14 +43,15 @@ class CorrectionSuggester:
 
         spelling = self.giella.spellcheck(original, lang=lang)
         if spelling.get("available"):
-            for rank, item in enumerate(self._parse_speller_suggestions(spelling), start=1):
+            suggestions = [pair for item in spelling["unknown"] for pair in item["suggestions"]]
+            for rank, (suggestion, weight) in enumerate(suggestions, start=1):
                 self._add_candidate(
                     candidates,
-                    item["form"],
+                    suggestion,
                     "speller",
                     20 + rank,
-                    item["weight"],
-                    {"weight": item["weight"], "rank": rank},
+                    weight,
+                    {"weight": weight, "rank": rank},
                 )
 
         try:
@@ -114,7 +113,7 @@ class CorrectionSuggester:
                 seen_lemmas.add(lemma)
                 for tag in tags:
                     result = self.giella.generate_forms(lemma, tags=tag, lang=lang)
-                    for form in self._parse_generated_forms(result):
+                    for form in result.get("forms", []):
                         generated.append(
                             {
                                 "form": form,
@@ -138,27 +137,6 @@ class CorrectionSuggester:
             if form in candidates and weight_zero:
                 candidates[form].analyses = weight_zero
         return candidates
-
-    @staticmethod
-    def _parse_speller_suggestions(spelling: dict[str, Any]) -> list[dict[str, Any]]:
-        suggestions: list[dict[str, Any]] = []
-        for line in spelling.get("lines", []):
-            match = SPELLING_SUGGESTION_RE.match(line.strip())
-            if not match:
-                continue
-            suggestions.append({"form": match.group(1).strip(), "weight": float(match.group(2))})
-        return suggestions
-
-    @staticmethod
-    def _parse_generated_forms(result: dict[str, Any]) -> list[str]:
-        forms: list[str] = []
-        if not result.get("available"):
-            return forms
-        for line in result.get("lines", []):
-            parts = line.split("\t")
-            if len(parts) >= 3 and parts[-1] == "0" and parts[1].strip():
-                forms.append(parts[1].strip())
-        return forms
 
     @staticmethod
     def _target_generation_tags(original: str) -> list[str]:
