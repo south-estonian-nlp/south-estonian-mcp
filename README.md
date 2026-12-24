@@ -14,6 +14,7 @@
   <a href="https://github.com/south-estonian-nlp/south-estonian-mcp/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/south-estonian-nlp/south-estonian-mcp/ci.yml?branch=main&style=flat-square&label=CI&labelColor=18181B" alt="CI Status" /></a>
   <a href="https://modelcontextprotocol.io"><img src="https://img.shields.io/badge/MCP-COMPATIBLE-D91C2B?style=flat-square&labelColor=18181B" alt="MCP Compatible" /></a>
   <a href="https://www.python.org/downloads/"><img src="https://img.shields.io/badge/PYTHON-3.11%2B-FAF8F4?style=flat-square&labelColor=18181B" alt="Python 3.11+" /></a>
+  <a href="https://pypi.org/project/south-estonian-mcp/"><img src="https://img.shields.io/pypi/v/south-estonian-mcp?style=flat-square&label=PYPI&color=FAF8F4&labelColor=18181B" alt="PyPI version" /></a>
   <a href="https://github.com/south-estonian-nlp/south-estonian-mcp/blob/main/LICENSE"><img src="https://img.shields.io/badge/LICENSE-MIT%20%2B%20APACHE--2.0-D91C2B?style=flat-square&labelColor=18181B" alt="MIT and Apache-2.0 licences" /></a>
   <a href="https://huggingface.co/datasets/south-estonian-nlp/south-estonian-mcp-data"><img src="https://img.shields.io/badge/DATASET-HF%20v1.2.0-FAF8F4?style=flat-square&labelColor=18181B" alt="Dataset HF v1.2.0" /></a>
   <a href="https://huggingface.co/south-estonian-nlp/south-estonian-giellalt"><img src="https://img.shields.io/badge/GIELLALT-v3.5.0%20FST-D91C2B?style=flat-square&labelColor=18181B" alt="GiellaLT v3.5.0 FST" /></a>

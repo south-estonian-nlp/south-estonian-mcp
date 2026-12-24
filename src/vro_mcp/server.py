@@ -114,7 +114,7 @@ def create_server(allowed_hosts: list[str] | None = None) -> Any:
             from mcp.server.mcpserver import MCPServer
         except ImportError as exc:
             raise RuntimeError(
-                "Python package 'mcp' is required. Install this project with `pip install -e .`."
+                "Python package 'mcp' is required. Run: pip install south-estonian-mcp"
             ) from exc
 
         class _CompatMCPServer(MCPServer):
