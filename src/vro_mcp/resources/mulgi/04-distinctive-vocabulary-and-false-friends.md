@@ -4,7 +4,7 @@
 | Mulgi Expression | Standard Estonian / English Meaning | Critical Trap / Rule |
 | --- | --- | --- |
 | `sii` | *see* / this, it | Looks like Estonian; in Mulgi `sii = see` (`Sii olli meile armas kotus.`) |
-| `nii` | *need* / these, those | NOT Estonian adverb *nii* ("so") by default — **`nii = need`** ("these")! Check plural agreement! |
+| `nii` | *need* / these, those | NOT Estonian adverb *nii* ("so") by default: **`nii = need`** ("these")! Check plural agreement! |
 | `mes` | *mis* / what | `"Mes sii om, mes Talnan süvväs..."` |
 | `mia` / `ma`; `sia` / `sa` | *mina* / *sina* | Western South Estonian pronouns |
 | `mehele minema` | *abielluma* (woman marrying) | Idiomatic! Never translate literally as "going to the men / plural males"! |

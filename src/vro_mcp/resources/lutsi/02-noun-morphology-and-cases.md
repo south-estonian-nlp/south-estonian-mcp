@@ -6,9 +6,9 @@
 | Nominative | `mā` / `mâ` | **`māq`** / `māˀ` |
 | Genitive | `mā` / `mâ` | `maije` / `maijè` |
 | Partitive | `mād` / `mâd` | `maid` / `maìd` |
-| Illative (short) | `mahaq` / `mahaˀ` | — |
+| Illative (short) | `mahaq` / `mahaˀ` | - |
 | Illative (long) | `māle` / `mâлe͔` | `maile` / `maìлe͔` |
-| Inessive | **`māh`** / `māh̀` (or `-n`) | — |
+| Inessive | **`māh`** / `māh̀` (or `-n`) | - |
 | Allative | `māle` / `mâлe͔` | `maile` / `maìлe͔` |
 | Adessive | `māl` / `mâл` | `mail` / `maìл` |
 | Ablative | `mālt` / `mâлt̀` | `mailt` / `maìлt` |

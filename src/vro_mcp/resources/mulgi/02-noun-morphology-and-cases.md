@@ -3,7 +3,7 @@
 ## Number
 - **Nominative Plural:** Can **lack an overt `-d` or `-q` ending**, ending in a stem vowel instead:
   - `latse` ("children"), `muna` ("eggs"), `sia` ("pigs"), `juhi` ("leaders"), `obese` ("horses").
-  - **Rule:** *"juhi om käinu õpetust saaman"* / *"Obese om eesti tõugu"* -> `juhi` and `obese` are **plural** nominatives matching plural/unmarked `om` — always resolve number from agreement and context!
+  - **Rule:** *"juhi om käinu õpetust saaman"* / *"Obese om eesti tõugu"* -> `juhi` and `obese` are **plural** nominatives matching plural/unmarked `om`; always resolve number from agreement and context!
 
 ## Core Case System (Contrasted with Estonian & Võro)
 | Case | Mulgi Ending(s) | Mulgi Notes / Examples | Contrast |

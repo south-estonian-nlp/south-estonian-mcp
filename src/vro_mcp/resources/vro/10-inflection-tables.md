@@ -30,11 +30,11 @@
 | Form | Active `.käk'mä` | Active `.viskama` | Passive `.käk'mä` | Passive `.viskama` |
 | --- | --- | --- | --- | --- |
 | I infinitive (`ma`-inf) | .käk'mä | .viskama | käkitämä | visatama |
-| I inf inessive | .käk'mä(h)n | .viskama(h)n | — | — |
-| I inf elative | .käk'mäst | .viskamast | — | — |
-| I inf abessive | .käk'mäldäq | .viskamaldaq | — | — |
-| II infinitive (`da`-inf) | käkkiq | visadaq | — | — |
-| II inf inessive (`des`) | käkki(h)n v käkke(h)n | visatõ(h)n | — | — |
+| I inf inessive | .käk'mä(h)n | .viskama(h)n | - | - |
+| I inf elative | .käk'mäst | .viskamast | - | - |
+| I inf abessive | .käk'mäldäq | .viskamaldaq | - | - |
+| II infinitive (`da`-inf) | käkkiq | visadaq | - | - |
+| II inf inessive (`des`) | käkki(h)n v käkke(h)n | visatõ(h)n | - | - |
 
 #### Participles (Kesksõnaq)
 
@@ -123,7 +123,7 @@
 | Form | `.käk'mä` Affirmative | `.käk'mä` Negative | `.viskama` Affirmative | `.viskama` Negative |
 | --- | --- | --- | --- | --- |
 | Imperative 2sg | käkiq | käk'ku eiq v käk'ku-(u)iq v ärq käk'kuq | .viskaq | visaku eiq v visaku-(u)iq v ärq visakuq |
-| Imperative 1pl / 2pl | käk'keq | — | visakõq | — |
+| Imperative 1pl / 2pl | käk'keq | - | visakõq | - |
 | Jussive Pres Active (all) | käk'kuq v käk'keq | .ärkuq käk'kuq | visakuq v visakõq | .ärkuq visakuq |
 | Jussive Pres Passive (all) | käkitäguq | .ärkuq käkitäguq | visataguq | .ärkuq visataguq |
 | Jussive Past Active (all) | .olkuq .käk'nüq | .ärkuq .olkuq .käk'nüq | .olkuq visanuq | .ärkuq .olkuq visanuq |

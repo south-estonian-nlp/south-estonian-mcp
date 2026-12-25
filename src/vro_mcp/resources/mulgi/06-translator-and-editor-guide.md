@@ -17,6 +17,6 @@ Interpret Mulgi faithfully across all five parishes (**Karksi, Halliste, Helme, 
    - `search_dictionary_semantic(query, lang="mulgi")` and `find_cognates(word, lang="mulgi")`.
    - `search_parallel_examples(query, lang="mulgi", mode="hybrid")` and `search_corpus(query, lang="mulgi", mode="hybrid")`.
 3. Purity & Language ID Check:
-   - Run `check_purity(text=draft, lang="mulgi")` — note the Mulgi ruleset intentionally allows `-b/-p`, `-me`, `-n`, `-ge`, `-ss`, and `-te/-de` while flagging Estonian `-nud`, `-tud`, `-vad`, `-takse`, `-ksin`, `-sse`, `pole`.
+   - Run `check_purity(text=draft, lang="mulgi")`. Note that the Mulgi ruleset intentionally allows `-b/-p`, `-me`, `-n`, `-ge`, `-ss`, and `-te/-de` while flagging Estonian `-nud`, `-tud`, `-vad`, `-takse`, `-ksin`, `-sse`, `pole`.
    - Confirm variety classification: `classify_language(draft, source_lang_prior="mulgi")`.
 4. **No Offline MT for Mulgi:** Bundled `SmugriMTRunner` only covers `vro`/`seto`; use corpus/dictionary lookups + LLM synthesis anchored on `eki_mulgi_dictionary` & `uitsainus_mulgimaa` examples!

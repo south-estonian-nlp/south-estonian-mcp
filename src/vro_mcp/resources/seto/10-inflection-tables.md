@@ -82,8 +82,8 @@
 | Conditional | Present | tulõs(s)i-õi’ | tullas(s)i-õi’ |
 | Conditional | Past | tulnu-us, olõs(s)i-õi’ .tulnu’ | olõs(s)i-õi’ .tult(u) |
 | Imperative | 1st / 3rd | arku’ tulgu’ ~ tulgu-i’ | arku’ .tuldagu’ ~ .tuldagu-i’ |
-| Imperative | 2sg | ar’ tulgu’ ~ tulgu-i’ | — |
-| Imperative | 2pl | arkõ’ tulgõ’ ~ tulgu-i’ | — |
+| Imperative | 2sg | ar’ tulgu’ ~ tulgu-i’ | - |
+| Imperative | 2pl | arkõ’ tulgõ’ ~ tulgu-i’ | - |
 | Quotative | Present | õi tulõvat | õi .tuldavat |
 | Quotative | Perfect | õi olõvat tulnu’ | õi .oldavat tult(u) |
 

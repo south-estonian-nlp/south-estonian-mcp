@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import threading
 import unicodedata
@@ -8,17 +9,19 @@ from contextlib import closing, contextmanager
 from pathlib import Path
 from typing import Any, Iterator
 
+import numpy as np
 
 try:
     import libsql
 
     HAS_VECTOR_SEARCH = True
-except ImportError:  # No prebuilt libsql for this platform. Only vector search needs it.
+except ImportError:  # No prebuilt libsql for this platform. Only DiskANN index search needs it.
     import sqlite3 as libsql
 
     HAS_VECTOR_SEARCH = False
 
 from .estonian_leakage import SOUTH_ESTONIAN_LANGS, normalize_language_code
+from .exact_vectors import ExactVectors
 from .tokenization import tokenize
 
 
@@ -132,6 +135,10 @@ _MATCH_TIER_PRIORITY: dict[str, int] = {
     "fts": 3,
 }
 _ARCHIVE_DICT_SLUGS = frozenset({"eki_ems_dictionary", "eki_vms_dictionary"})
+# Software UI localisation strings: short generic labels ("Building Blocks") that
+# match common English words lexically, so they rank a bit below real dictionaries.
+_UI_STRING_DICT_SLUGS = frozenset({"minecraft_vro", "puutri_opera", "puutri_wcmd_lng", "puutri_wcmd_mnu"})
+_UI_STRING_RRF_FACTOR = 0.6
 WIKIPEDIA_DICTIONARY_SOURCE = "fiu_vrowiki_dictionary"
 PUBLIC_SOURCES = json.loads(Path(__file__).with_name("sources-public.json").read_text(encoding="utf-8"))
 
@@ -144,7 +151,7 @@ def _rank_dict_entry(
     entry: dict[str, Any],
     *,
     gloss_key: str,
-) -> tuple[int, int, int, int, int, int, int, int, int, int]:
+) -> tuple[int, int, int, int, int, int, int, int, int, int, int]:
     """Sort key (ascending = better) for ranking hydrated dictionary entries.
 
     Relies on Python's stable sort to preserve original SQL order on ties.
@@ -186,6 +193,7 @@ def _rank_dict_entry(
     return (
         tier,
         is_phrase_pair,
+        int(entry.get("source_slug") in _UI_STRING_DICT_SLUGS),
         int(entry.get("source_slug") == WIKIPEDIA_DICTIONARY_SOURCE),
         is_punctuated,
         exact_def_idx,
@@ -356,6 +364,8 @@ def _parse_json_list(raw: str | None) -> list[Any]:
 
 
 _LOW_SIMILARITY_WARNING_THRESHOLD = 0.55
+# Vector-only dictionary hits below this are unrelated noise (e.g. 0.11 for "church building" -> "perutama").
+_MIN_VECTOR_ONLY_SIMILARITY = 0.30
 
 
 def _vector_rrf_weight(cos_sim: float) -> float:
@@ -392,6 +402,31 @@ def _translation_warnings(row_vals: dict[str, int | None]) -> list[str]:
     return warnings
 
 
+# A parallel pair is skipped by default when the translation is a copy of the
+# source (untranslated names/lists), the rater flagged it as clearly bad, or it
+# only matched through a weak vector hit.
+# Human translations are never dropped on rater score alone.
+_LOW_QUALITY_OVERALL = 450
+
+
+def _is_low_quality_pair(info: dict[str, Any]) -> bool:
+    row = info["row"]
+    src_txt, tr_txt, origin, q_overall = row[8], row[9], row[10], row[15]
+    if _norm_gloss(str(src_txt or "")) == _norm_gloss(str(tr_txt or "")):
+        return True
+    if origin != "human" and q_overall is not None and int(q_overall) >= _LOW_QUALITY_OVERALL:
+        return True
+    vector_scores = [info[k] for k in ("source_vector_score", "translation_vector_score") if k in info]
+    lexical = any("fts" in ch for ch in info["channels"])
+    return bool(vector_scores) and not lexical and max(vector_scores) < _MIN_VECTOR_ONLY_SIMILARITY
+
+
+# Exact candidates arrive as JSON [[id, distance], ...] and join like a table named vt.
+_EXACT_ROWS = (
+    "(SELECT json_extract(value, '$[0]') AS id, json_extract(value, '$[1]') AS dist FROM json_each(?)) AS vt"
+)
+
+
 class SouthEstonianStore:
     """Read-only libSQL store for unified South Estonian dictionaries, corpus, parallel examples, and frequencies."""
 
@@ -401,6 +436,44 @@ class SouthEstonianStore:
         self._meta_lock = threading.Lock()
         self._schema_columns: dict[str, set[str]] = {}
         self._marked_dictionary_keys: dict[str, set[str]] | None = None
+        self._exact = ExactVectors(db_path)
+
+    def _exact_candidates(
+        self,
+        conn: libsql.Connection,
+        table: str,
+        vec_json: str,
+        count: int,
+        *,
+        filters: dict[str, list[str]],
+        translation_filters: dict[str, list[str]] | None = None,
+    ) -> str | None:
+        """Exact nearest rows as JSON [[id, distance], ...]; None means use the DiskANN index.
+
+        Filters apply before ranking, so a small language cannot be starved by a large one.
+        `translation_filters` keeps only corpus units that have a matching translation.
+        """
+        if os.getenv("VRO_VECTOR_SEARCH", "exact").strip().casefold() == "index" or "_connect" in self.__dict__:
+            return None
+        signature = self._file_signature()
+        vectors = self._exact.table(conn, table, signature)
+        query = np.asarray(json.loads(vec_json), dtype=np.float32)
+        if vectors is None or query.shape != (vectors.data.shape[1],):
+            return None
+        mask = np.ones(len(vectors.ids), dtype=bool)
+        for column, values in filters.items():
+            mask &= vectors.mask(column, values)
+        if translation_filters is not None:
+            translations = self._exact.table(conn, "corpus_translations", signature)
+            if translations is None or translations.links is None:
+                return None
+            keep = np.ones(len(translations.ids), dtype=bool)
+            for column, values in translation_filters.items():
+                keep &= translations.mask(column, values)
+            linked = np.zeros(int(max(vectors.ids.max(), translations.links.max())) + 1, dtype=bool)
+            linked[translations.links[keep]] = True
+            mask &= linked[vectors.ids]
+        return json.dumps(vectors.top(query, count, mask))
 
     def _file_signature(self) -> tuple[int, int]:
         if not self.db_path.exists():
@@ -861,7 +934,7 @@ class SouthEstonianStore:
             return deduped
 
         with self._connection() as conn:
-            vec_entries = []
+            vec_entries: list[tuple[int, str, str, str | None, float]] = []
             if vec_json:
                 filters = ["dd.def_vec IS NOT NULL"]
                 params: list[Any] = [vec_json, vec_json, overfetch]
@@ -873,23 +946,39 @@ class SouthEstonianStore:
                     params.append(tgt_norm)
                 params.append(max(effective_limit * 5, 50))
                 where_sql = " AND ".join(filters)
-                rows = conn.execute(
-                    f"""
-                    SELECT dd.entry_rowid, dd.lang, dd.target_lang, dd.definition_text, {self._select(conn, "dict_definitions", "sense", "dd")},
-                           vector_distance_cos(dd.def_vec, vector8(?)) AS dist
-                    FROM vector_top_k('idx_dict_def_vec', vector8(?), ?) AS vt
-                    JOIN dict_definitions dd ON dd.id = vt.id
-                    WHERE {where_sql}
-                    ORDER BY dist ASC
-                    LIMIT ?
-                    """,
-                    tuple(params),
-                ).fetchall()
+                exact = self._exact_candidates(
+                    conn, "dict_definitions", vec_json, params[-1],
+                    filters={k: [v] for k, v in (("lang", norm_lang), ("target_lang", tgt_norm)) if v},
+                )
+                if exact is not None:
+                    rows = conn.execute(
+                        f"""
+                        SELECT dd.entry_rowid, dd.lang, dd.target_lang, dd.definition_text, {self._select(conn, "dict_definitions", "sense", "dd")}, vt.dist
+                        FROM {_EXACT_ROWS} JOIN dict_definitions dd ON dd.id = vt.id
+                        ORDER BY vt.dist ASC, dd.id ASC
+                        """,
+                        (exact,),
+                    ).fetchall()
+                else:
+                    rows = conn.execute(
+                        f"""
+                        SELECT dd.entry_rowid, dd.lang, dd.target_lang, dd.definition_text, {self._select(conn, "dict_definitions", "sense", "dd")},
+                               vector_distance_cos(dd.def_vec, vector8(?)) AS dist
+                        FROM vector_top_k('idx_dict_def_vec', vector8(?), ?) AS vt
+                        JOIN dict_definitions dd ON dd.id = vt.id
+                        WHERE {where_sql}
+                        ORDER BY dist ASC
+                        LIMIT ?
+                        """,
+                        tuple(params),
+                    ).fetchall()
                 vec_entries = _dedup_vec_rows(rows)
 
                 # Fallback exact scan within filtered slice if DiskANN top-k starved a low-resource
                 # language or polysemous entries collapsed below effective_limit after deduplication.
-                if len(vec_entries) < effective_limit and (norm_lang or tgt_norm):
+                # Weak vector-only candidates are discarded below and cannot fill the limit.
+                strong_count = sum(row[-1] >= _MIN_VECTOR_ONLY_SIMILARITY for row in vec_entries)
+                if exact is None and strong_count < effective_limit and (norm_lang or tgt_norm):
                     fb_filters = ["def_vec IS NOT NULL"]
                     fb_params: list[Any] = [vec_json]
                     if norm_lang:
@@ -993,6 +1082,15 @@ class SouthEstonianStore:
             if not fused:
                 return []
 
+            fused_ids = list(fused)
+            ui_rows = conn.execute(
+                f"SELECT id FROM dict_entries WHERE id IN ({','.join('?' for _ in fused_ids)}) "
+                f"AND source_slug IN ({','.join('?' for _ in _UI_STRING_DICT_SLUGS)})",
+                (*fused_ids, *sorted(_UI_STRING_DICT_SLUGS)),
+            ).fetchall()
+            for (ui_id,) in ui_rows:
+                rrf_scores[int(ui_id)] *= _UI_STRING_RRF_FACTOR
+
             has_fts = bool(fts_entries)
             top_erids = sorted(fused.keys(), key=lambda r: rrf_scores[r], reverse=True)[:effective_limit * 3]
             ph = ",".join("?" for _ in top_erids)
@@ -1013,6 +1111,8 @@ class SouthEstonianStore:
                 meta = fused[erid_i]
                 _id, _entry_id, elang, hw, pos, src_slug, src_url = erow
                 vec_score = meta.get("vector_score")
+                if meta["match"] == "vector" and vec_score is not None and float(vec_score) < _MIN_VECTOR_ONLY_SIMILARITY:
+                    continue
                 score_val = (
                     round(rrf_scores[erid_i], 5)
                     if has_fts
@@ -1412,22 +1512,41 @@ class SouthEstonianStore:
                     filters.append("cu.unit_level = ?")
                     vparams.append(lvl_filter)
                 vparams.append(max(effective_limit * 4, 40))
-                vec_rows = conn.execute(
-                    f"""
-                    SELECT cu.id, cu.unit_id, cu.lang, cu.unit_level, cu.doc_id, cu.unit_idx,
-                           cu.source_slug, cu.text, cu.lid_lang, cu.lid_conf,
-                           vector_distance_cos(cu.orig_vec, vector8(?)) AS dist
-                    FROM vector_top_k('idx_corpus_orig_vec', vector8(?), ?) AS vt
-                    JOIN corpus_units cu ON cu.id = vt.id
-                    WHERE {' AND '.join(filters)}
-                    ORDER BY dist ASC
-                    LIMIT ?
-                    """,
-                    tuple(vparams),
-                ).fetchall()
+                exact = self._exact_candidates(
+                    conn, "corpus_units", vec_json, vparams[-1],
+                    filters={
+                        k: [v]
+                        for k, v in (("lang", norm_lang), ("source_slug", src_filter), ("unit_level", lvl_filter))
+                        if v
+                    },
+                )
+                if exact is not None:
+                    vec_rows = conn.execute(
+                        f"""
+                        SELECT cu.id, cu.unit_id, cu.lang, cu.unit_level, cu.doc_id, cu.unit_idx,
+                               cu.source_slug, cu.text, cu.lid_lang, cu.lid_conf, vt.dist
+                        FROM {_EXACT_ROWS} JOIN corpus_units cu ON cu.id = vt.id
+                        ORDER BY vt.dist ASC, cu.id ASC
+                        """,
+                        (exact,),
+                    ).fetchall()
+                else:
+                    vec_rows = conn.execute(
+                        f"""
+                        SELECT cu.id, cu.unit_id, cu.lang, cu.unit_level, cu.doc_id, cu.unit_idx,
+                               cu.source_slug, cu.text, cu.lid_lang, cu.lid_conf,
+                               vector_distance_cos(cu.orig_vec, vector8(?)) AS dist
+                        FROM vector_top_k('idx_corpus_orig_vec', vector8(?), ?) AS vt
+                        JOIN corpus_units cu ON cu.id = vt.id
+                        WHERE {' AND '.join(filters)}
+                        ORDER BY dist ASC
+                        LIMIT ?
+                        """,
+                        tuple(vparams),
+                    ).fetchall()
 
                 # Fallback scan for filtered smaller-volume queries if ANN top-k yielded too few matches
-                if len(vec_rows) < effective_limit and ((norm_lang and norm_lang != "vro") or src_filter):
+                if exact is None and len(vec_rows) < effective_limit and ((norm_lang and norm_lang != "vro") or src_filter):
                     fb_filters = ["orig_vec IS NOT NULL"]
                     fb_params: list[Any] = [vec_json]
                     if norm_lang:
@@ -1533,6 +1652,7 @@ class SouthEstonianStore:
         mode: str = "hybrid",
         origin_filter: str | None = None,
         include_context: bool = False,
+        include_low_quality: bool = False,
         limit: int = 10,
         include_urls: bool = False,
     ) -> list[dict[str, Any]]:
@@ -1614,18 +1734,36 @@ class SouthEstonianStore:
 
             # 2. Vector streams
             if mode_norm in ("vector", "hybrid") and vec_json:
+                tr_filters: dict[str, list[str]] = {}
+                if tgt_norm:
+                    tr_filters["target_lang"] = [tgt_norm]
+                if origins:
+                    tr_filters["origin"] = origins
                 if search_trans:
                     where_vt = ["ct.tr_vec IS NOT NULL"] + extra_f
-                    rows_vt = conn.execute(
-                        f"SELECT {select_cols}, vector_distance_cos(ct.tr_vec, vector8(?)) AS metric "
-                        f"FROM vector_top_k('idx_translations_vec', vector8(?), ?) AS vt "
-                        f"JOIN corpus_translations ct ON ct.id = vt.id "
-                        f"JOIN corpus_units cu ON cu.id = ct.unit_rowid "
-                        f"WHERE {' AND '.join(where_vt)} "
-                        f"ORDER BY metric ASC LIMIT ?",
-                        (vec_json, vec_json, overfetch, *extra_p, max(effective_limit * 5, 50)),
-                    ).fetchall()
-                    if len(rows_vt) < effective_limit and ((norm_lang and norm_lang != "vro") or tgt_norm or origins):
+                    exact = self._exact_candidates(
+                        conn, "corpus_translations", vec_json, max(effective_limit * 5, 50),
+                        filters={**({"lang": [norm_lang]} if norm_lang else {}), **tr_filters},
+                    )
+                    if exact is not None:
+                        rows_vt = conn.execute(
+                            f"SELECT {select_cols}, vt.dist AS metric FROM {_EXACT_ROWS} "
+                            f"JOIN corpus_translations ct ON ct.id = vt.id JOIN corpus_units cu ON cu.id = ct.unit_rowid "
+                            f"WHERE {' AND '.join(where_vt)} "
+                            f"ORDER BY metric ASC, ct.id ASC LIMIT ?",
+                            (exact, *extra_p, max(effective_limit * 5, 50)),
+                        ).fetchall()
+                    else:
+                        rows_vt = conn.execute(
+                            f"SELECT {select_cols}, vector_distance_cos(ct.tr_vec, vector8(?)) AS metric "
+                            f"FROM vector_top_k('idx_translations_vec', vector8(?), ?) AS vt "
+                            f"JOIN corpus_translations ct ON ct.id = vt.id "
+                            f"JOIN corpus_units cu ON cu.id = ct.unit_rowid "
+                            f"WHERE {' AND '.join(where_vt)} "
+                            f"ORDER BY metric ASC LIMIT ?",
+                            (vec_json, vec_json, overfetch, *extra_p, max(effective_limit * 5, 50)),
+                        ).fetchall()
+                    if exact is None and len(rows_vt) < effective_limit and ((norm_lang and norm_lang != "vro") or tgt_norm or origins):
                         rows_vt = conn.execute(
                             f"SELECT {select_cols}, vector_distance_cos(ct.tr_vec, vector8(?)) AS metric "
                             f"FROM corpus_translations ct "
@@ -1638,16 +1776,30 @@ class SouthEstonianStore:
 
                 if search_source:
                     where_vs = ["cu.orig_vec IS NOT NULL"] + extra_f
-                    rows_vs = conn.execute(
-                        f"SELECT {select_cols}, vector_distance_cos(cu.orig_vec, vector8(?)) AS metric "
-                        f"FROM vector_top_k('idx_corpus_orig_vec', vector8(?), ?) AS vt "
-                        f"JOIN corpus_units cu ON cu.id = vt.id "
-                        f"JOIN corpus_translations ct ON ct.unit_rowid = cu.id "
-                        f"WHERE {' AND '.join(where_vs)} "
-                        f"ORDER BY metric ASC LIMIT ?",
-                        (vec_json, vec_json, overfetch, *extra_p, max(effective_limit * 5, 50)),
-                    ).fetchall()
-                    if len(rows_vs) < effective_limit and ((norm_lang and norm_lang != "vro") or tgt_norm or origins):
+                    exact = self._exact_candidates(
+                        conn, "corpus_units", vec_json, max(effective_limit * 5, 50),
+                        filters={"lang": [norm_lang]} if norm_lang else {},
+                        translation_filters=tr_filters,
+                    )
+                    if exact is not None:
+                        rows_vs = conn.execute(
+                            f"SELECT {select_cols}, vt.dist AS metric FROM {_EXACT_ROWS} "
+                            f"JOIN corpus_units cu ON cu.id = vt.id JOIN corpus_translations ct ON ct.unit_rowid = cu.id "
+                            f"WHERE {' AND '.join(where_vs)} "
+                            f"ORDER BY metric ASC, ct.id ASC LIMIT ?",
+                            (exact, *extra_p, max(effective_limit * 5, 50)),
+                        ).fetchall()
+                    else:
+                        rows_vs = conn.execute(
+                            f"SELECT {select_cols}, vector_distance_cos(cu.orig_vec, vector8(?)) AS metric "
+                            f"FROM vector_top_k('idx_corpus_orig_vec', vector8(?), ?) AS vt "
+                            f"JOIN corpus_units cu ON cu.id = vt.id "
+                            f"JOIN corpus_translations ct ON ct.unit_rowid = cu.id "
+                            f"WHERE {' AND '.join(where_vs)} "
+                            f"ORDER BY metric ASC LIMIT ?",
+                            (vec_json, vec_json, overfetch, *extra_p, max(effective_limit * 5, 50)),
+                        ).fetchall()
+                    if exact is None and len(rows_vs) < effective_limit and ((norm_lang and norm_lang != "vro") or tgt_norm or origins):
                         rows_vs = conn.execute(
                             f"SELECT {select_cols}, vector_distance_cos(cu.orig_vec, vector8(?)) AS metric "
                             f"FROM corpus_units cu "
@@ -1695,6 +1847,8 @@ class SouthEstonianStore:
                 row = rec_data[cid]["row"]
                 ut_key = (str(row[1]), str(row[3]))
                 if ut_key in seen_unit_tgt:
+                    continue
+                if not include_low_quality and _is_low_quality_pair(rec_data[cid]):
                     continue
                 seen_unit_tgt.add(ut_key)
                 chosen.append(cid)

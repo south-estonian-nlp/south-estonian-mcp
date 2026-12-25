@@ -18,6 +18,8 @@ install: ## Create .venv and install the package
 	python3 -m venv .venv
 	.venv/bin/pip install -U pip
 	.venv/bin/pip install -e .
+	# Vabamorf for convert_estonian_forms; --no-deps skips estnltk's heavy extras.
+	.venv/bin/pip install --no-deps estnltk==1.7.5
 
 data: ## Download the SQLite datasets into data/
 	mkdir -p data && .venv/bin/south-estonian-mcp setup --data --force

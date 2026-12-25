@@ -1,7 +1,7 @@
 # Leivu: Translator and Editor Guide
 
 ## Purpose & Evidentiary Stance
-Leivu is a precious, severely endangered South Estonian language island documented mainly through historical fieldwork, scholarly articles (*JEFUL 2021*, *Balodis*), and EMS/VMS dictionary citations. **Preserve all primary transcriptions verbatim** — including segmentation hyphens (`vanu-n aju-n`, `nuorõ-b`, `magusa-mb`), broken-tone marks (`` ` ``), palatalization (`t́`, `d́`, `ń`), Latvian-contact particles (`un`), and apocopated endings.
+Leivu is a precious, severely endangered South Estonian language island documented mainly through historical fieldwork, scholarly articles (*JEFUL 2021*, *Balodis*), and EMS/VMS dictionary citations. **Preserve all primary transcriptions verbatim**, including segmentation hyphens (`vanu-n aju-n`, `nuorõ-b`, `magusa-mb`), broken-tone marks (`` ` ``), palatalization (`t́`, `d́`, `ń`), Latvian-contact particles (`un`), and apocopated endings.
 
 ## Critical Reading Rules
 1. **Decode Morpheme-Segmented Forms & Vocalism:**

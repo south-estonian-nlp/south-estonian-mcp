@@ -4,9 +4,9 @@
 Interpret authentic spoken and dictionary Tartu dialect (`murdekorpus_tartu`, `eki_kiiker_tartu`, EMS/VMS) or draft faithful Tartu text without forcing Võro `-q` endings on Tartu or letting Standard Estonian inflections (`-nud`, `-tud/-dud`, `-vad`, `-takse/-dakse`, `-ksin`, `-sse`, `pole/polnud`) leak in.
 
 ## Critical Editing Rules
-1. **Normalize Transcription Noise Carefully When Reading:** When translating spoken `murdekorpus_tartu` passages into Estonian/English, mentally strip quantity backticks (`` ` ``), prosodic ties (`‿`), and phonetic `ʔ` only to understand the underlying words — never corrupt archived primary citations.
+1. **Normalize Transcription Noise Carefully When Reading:** When translating spoken `murdekorpus_tartu` passages into Estonian/English, mentally strip quantity backticks (`` ` ``), prosodic ties (`‿`), and phonetic `ʔ` only to understand the underlying words; never corrupt archived primary citations.
 2. **Respect Tartu Inflectional Patterns:**
-   - Plural verbs take `-va`/`-vä` (`teevä`), `-iva` (`olliva`, `tulliva`), `-nüvä` (`lännüvä`) — without `-vad` or Võro `-q`.
+   - Plural verbs take `-va`/`-vä` (`teevä`), `-iva` (`olliva`, `tulliva`), `-nüvä` (`lännüvä`), without `-vad` or Võro `-q`.
    - Inessive is `-n` (`lehmäkarjan`); translative `-st`/`-ss`/`-s`; *da*-infinitives omit `-q` (`süvvä`, `lüvvä`).
    - Past negation uses `es`.
 3. **Preserve Signature Phonology & Pronouns:** `üits`, `kaits`, `nuu`, `näile`, `säidse`, `manu`, `kaema`.

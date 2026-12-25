@@ -74,16 +74,19 @@ class SemanticSearchFixTests(unittest.TestCase):
             )
             q_vec = _unit_vec(0)
             strong_vec = _mix_vec(_unit_vec(0), _unit_vec(1), 0.9)
-            weak_vec = _mix_vec(_unit_vec(0), _unit_vec(2), 0.2)
+            weak_vec = _mix_vec(_unit_vec(0), _unit_vec(2), 0.35)  # cosine ~0.47: kept, with warning
+            noise_vec = _mix_vec(_unit_vec(0), _unit_vec(3), 0.2)  # cosine ~0.24: below the floor, dropped
             # Entry 1: polysemous (2 definitions) with strong vector + FTS match
             # Entry 2: no def_vec at all (newly repaired definition), FTS match only
             # Entry 3: weak vector only, no FTS match
+            # Entry 4: unrelated vector-only noise
             conn.executemany(
                 "INSERT INTO dict_entries (id, entry_id, lang, headword, pos, source_slug) VALUES (?, ?, ?, ?, ?, ?)",
                 [
                     (1, "e1", "vro", "vesi", "n", "synaq"),
                     (2, "e2", "vro", "lättevesi", "n", "synaq"),
                     (3, "e3", "vro", "kivi", "n", "synaq"),
+                    (4, "e4", "vro", "puu", "n", "synaq"),
                 ],
             )
             conn.execute(
@@ -100,6 +103,10 @@ class SemanticSearchFixTests(unittest.TestCase):
             conn.execute(
                 "INSERT INTO dict_definitions VALUES (4, 3, 'vro', 'et', 'kivi', 'kivi', NULL, vector8(?))",
                 (json.dumps(weak_vec),),
+            )
+            conn.execute(
+                "INSERT INTO dict_definitions VALUES (5, 4, 'vro', 'et', 'puu', 'puu', NULL, vector8(?))",
+                (json.dumps(noise_vec),),
             )
             conn.executemany(
                 "INSERT INTO dict_fts (headword, definition_text, lang, entry_rowid) VALUES (?, ?, ?, ?)",
@@ -131,7 +138,7 @@ class SemanticSearchFixTests(unittest.TestCase):
             self.assertGreaterEqual(hits[1]["score"], hits[2]["score"])
 
             # Pure vector query (no FTS match): score == vector_score
-            pure_hits = store.search_dictionary_semantic(q_vec, query_text="nonexistentterm", lang="vro", limit=2)
+            pure_hits = store.search_dictionary_semantic(q_vec, query_text="nonexistentterm", lang="vro", limit=4)
             self.assertEqual([h["headword"] for h in pure_hits], ["vesi", "kivi"])
             self.assertEqual(pure_hits[0]["score"], pure_hits[0]["vector_score"])
             self.assertNotIn("warnings", pure_hits[0])

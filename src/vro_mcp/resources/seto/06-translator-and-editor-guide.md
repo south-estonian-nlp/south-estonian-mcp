@@ -3,7 +3,7 @@
 ## Role & Directionality Constraints
 1. **Seto -> Estonian / English (Reading, Translation, Post-Editing):**
    - Fully supported locally via `translate_mt(text, source_lang="seto", target_lang="et"|"en")`, which transfers through the closely related Smugri `vro` model, paired with Seto-specific dictionaries (`lookup_words(..., lang="seto")`) and human/LLM Seto parallel examples (`search_parallel_examples(..., lang="seto")`).
-   - **Rule:** *Interpret Seto source forms cleanly — NEVER rewrite the Seto source into Standard Estonian or Võro!*
+   - **Rule:** *Interpret Seto source forms cleanly; NEVER rewrite the Seto source into Standard Estonian or Võro!*
 2. **Estonian / English -> Seto (Generation):**
    - **Offline `translate_mt` intentionally REJECTS `et`/`en -> seto`** so the Võro neural generator cannot silently overwrite Seto identity (`-h` inessive, `-st` translative, `’` apostrophes, Seto vocabulary) with Võro forms!
    - When drafting/adapting into Seto as an LLM, anchor every construction using `lookup_words(..., lang="seto")`, `search_corpus(..., lang="seto")`, `02-noun-morphology`, and `03-verb-conjugation`, then validate with `check_purity(..., lang="seto")` and `classify_language(..., source_lang_prior="seto")`.

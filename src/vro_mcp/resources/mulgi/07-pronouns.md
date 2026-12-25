@@ -31,9 +31,9 @@
 ## Compound Interrogative + Demonstrative Forms
 
 Mulgi frequently combines interrogative and demonstrative pronouns (written hyphenated, often fused in speech):
-- `kes-sii?` (`kessi?`) — 'who is this?'
-- `kes-nii?` (`kesni?`) — 'who are these?'
-- `mes-sii?` (`messi?`) — 'what is this?'
-- `mes-nii?` (`mesni?`) — 'what are these?'
+- `kes-sii?` (`kessi?`): 'who is this?'
+- `kes-nii?` (`kesni?`): 'who are these?'
+- `mes-sii?` (`messi?`): 'what is this?'
+- `mes-nii?` (`mesni?`): 'what are these?'
 
 *Parish abbreviations: Krk = Karksi, Trv = Tarvastu.*

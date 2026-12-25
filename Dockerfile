@@ -24,7 +24,9 @@ WORKDIR /app
 COPY pyproject.toml README.md LICENSE NOTICE.md ./
 COPY src ./src
 # The CPU index keeps several GB of unused CUDA libraries out of the image.
+# Vabamorf (estnltk --no-deps) enables convert_estonian_forms without estnltk's heavy extras.
 RUN pip install --no-cache-dir --extra-index-url https://download.pytorch.org/whl/cpu ".${EXTRAS:+[$EXTRAS]}" \
+    && pip install --no-cache-dir --no-deps estnltk==1.7.5 \
     && useradd --create-home mcp && mkdir /data && chown mcp /data
 
 ENV VRO_DATA_DIR=/data HOST=0.0.0.0

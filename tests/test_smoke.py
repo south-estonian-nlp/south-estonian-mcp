@@ -421,7 +421,7 @@ class SmokeTests(unittest.TestCase):
         self.assertIn("errors", result)
         self.assertNotIn("lines", result)
         self.assertNotIn("text", result)
-        if "note" not in result:
+        if "note" not in result and self.tools.giella._divvun_availability("vro")["available"]:
             self.assertTrue(any(error["word"] == "tekstt" for error in result["errors"]))
 
     def test_grammar_resources_are_readable(self) -> None:

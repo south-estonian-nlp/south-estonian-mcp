@@ -8,7 +8,7 @@
 | Case | Tartu Ending(s) | Corpus Example & Contrast |
 | --- | --- | --- |
 | **Inessive (in)** | **`-n`** | `lehmäkarjan` ("in the cattle herd"), `tsiakarjan`, `kodon` |
-| **Illative (into)** | Short stem / geminate, **`-de`**, or `-he` | `kiirdu`, `kodu`, `tarrõ` — avoid Estonian `-sse` / `-desse` / `-tesse` |
+| **Illative (into)** | Short stem / geminate, **`-de`**, or `-he` | `kiirdu`, `kodu`, `tarrõ`; avoid Estonian `-sse` / `-desse` / `-tesse` |
 | Elative (out of) | `-st` | `kotust` ("from home / place") |
 | Allative / Adessive / Ablative | `-le` / `-lõ`, `-l`, `-lt` | `näile` ("to them"), `karjal` |
 | **Translative** | **`-st`**, **`-ss`**, or **`-s`** | Contrast Estonian `-ks` |

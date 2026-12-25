@@ -48,7 +48,7 @@ Leivu preserves the core South Estonian split in active indicative 3rd person:
 ### Standard Negation
 - **Preverbal only** (unlike postverbal Võro/Seto/Lutsi/Kraasna; aligns with Mulgi and Salaca Livonian).
 - **Present negation:** `ei` (`ei` + connegative).
-- **Past negation:** `is` (`poig is tejja` '[my] son didn't know') — parallel to Livonian `is` / `iz` and Hargla Võro `is`.
+- **Past negation:** `is` (`poig is tejja` '[my] son didn't know'), parallel to Livonian `is` / `iz` and Hargla Võro `is`.
 
 ### Participles
 - **Active past participle:** `-nU` with South Estonian `*kn > *nn` assimilation (`nännü` 'seen' < `*näknüt`).
@@ -57,11 +57,11 @@ Leivu preserves the core South Estonian split in active indicative 3rd person:
 
 ## Diagnostic Phonology Affecting Inflection
 
-- **No Võro-Seto pre-nasal raising:** retains mid vowels before nasals (`ⁱema` 'mother', `ᵘom` 'is', `sõna` 'word', `uomen` 'tomorrow' — vs. Võro/Seto/Lutsi/Kraasna `imä`, `um`, `syna`, `hummõn`).
+- **No Võro-Seto pre-nasal raising:** retains mid vowels before nasals (`ⁱema` 'mother', `ᵘom` 'is', `sõna` 'word', `uomen` 'tomorrow'; compare Võro/Seto/Lutsi/Kraasna `imä`, `um`, `syna`, `hummõn`).
 - **Short mid-vowel breaking:** `e > ⁱe`, `o > ᵘo` regardless of following consonant (`ⁱeza` 'father', `kᵘoda` 'house', `ᵘoss` 'branch').
 - **Overlong mid-vowel raising vs. diphthongization (grade alternation pairs Q3 : Q2):**
   - `i̬i̬ : ie`, `ü̬ü̬ : üö`, `u̬u̬ : uo`, `õ̭õ̭ : õõ` (e.g. `mê̮k̀` : `mê̮ga` / `me̮e͔ga` 'sword').
-  - Contracted vowels did **not** raise: `tie` ('do 1sg' < `*tegen`), `vie` ('water gen.' < `*veden`) — vs. Võro `ti̬i̬`, `vi̬i̬`.
+  - Contracted vowels did **not** raise: `tie` ('do 1sg' < `*tegen`), `vie` ('water gen.' < `*veden`); compare Võro `ti̬i̬`, `vi̬i̬`.
 - **Diphthong shifts:** regular `eü > äü` (`ḱäüdž` 'rope', `läüdma` 'to find'); Latgalian-influenced `ii > ei` (`lein` 'town'), `uu > ou`, `üü > öü`.
 - **Preserved Proto-Finnic archaisms:** `*ai` in `laib` ('bread'), `aim` ('tribe'), `ain` ('hay'), `sain` ('wall'); `*äi` in `säidze` ('seven'), `väitš` ('knife'); affricates `tš`/`dž` (`tšiga` 'pig', `üdži` 'charcoal', `ütš` 'one'); `*nh/*rh > hn/hr` (`vahn` 'old', `tahr` 'enclosure').
 - **Prosody:** complex quantity alternations combined with limited stød (broken tone) and voiced plosives (`b, d, g`).

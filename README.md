@@ -3,7 +3,7 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/south-estonian-nlp/south-estonian-mcp/main/assets/banner-dark.svg" />
   <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/south-estonian-nlp/south-estonian-mcp/main/assets/banner-light.svg" />
-  <img src="https://raw.githubusercontent.com/south-estonian-nlp/south-estonian-mcp/main/assets/banner-dark.svg" alt="South Estonian MCP — Võro, Seto, Mulgi, Tartu, Leivu, Lutsi, Kraasna" width="100%" />
+  <img src="https://raw.githubusercontent.com/south-estonian-nlp/south-estonian-mcp/main/assets/banner-dark.svg" alt="South Estonian MCP: Võro, Seto, Mulgi, Tartu, Leivu, Lutsi, Kraasna" width="100%" />
 </picture>
 
 <br />
@@ -25,7 +25,7 @@
   <a href="#live-demo"><b>Live Demo</b></a> &nbsp;·&nbsp;
   <a href="#quick-start"><b>Quick Start</b></a> &nbsp;·&nbsp;
   <a href="#language-coverage"><b>Coverage</b></a> &nbsp;·&nbsp;
-  <a href="#mcp-tools--resources"><b>Tools (26)</b></a> &nbsp;·&nbsp;
+  <a href="#mcp-tools--resources"><b>Tools (27)</b></a> &nbsp;·&nbsp;
   <a href="#hosting"><b>Hosting</b></a> &nbsp;·&nbsp;
   <a href="#datasets--licensing"><b>Datasets &amp; Licenses</b></a>
 </p>
@@ -36,13 +36,13 @@
 
 ## Why South Estonian MCP?
 
-Low-resource Finnic languages — **Võro, Seto, Mulgi, Tartu**, and the historical/endangered varieties **Leivu, Lutsi, and Kraasna** — suffer from heavy LLM hallucination and silent **Standard Estonian leakage**.
+Frontier models already write surprisingly good Võro and decent Mulgi. What is harder is knowing when to trust a particular word, form or sentence, especially if you don't speak the language yourself. This server gives your assistant sources to check against: dictionaries and grammar guides for **Võro, Seto, Mulgi, Tartu, Leivu, Lutsi and Kraasna**, plus real corpus sentences and morphology tools for Võro, Seto and Mulgi.
 
-**South Estonian MCP** connects **Claude Code, Claude Desktop, Codex CLI, Cursor, ChatGPT**, and any other [Model Context Protocol](https://modelcontextprotocol.io) client to a local, verifiable linguistic stack — **no API keys or GPU required**. After setup everything runs on your computer, except `translate_mt`: by default it sends Võro translations to TartuNLP. To keep the text on your computer, install the offline translation model and ask for `backend="local"`.
+**South Estonian MCP** connects **Claude Code, Claude Desktop, Codex CLI, Cursor, ChatGPT**, and any other [Model Context Protocol](https://modelcontextprotocol.io) client to a local set of language tools (no API keys or GPU required). After setup everything runs on your computer, except `translate_mt`, which sends Võro translations to TartuNLP by default. To keep the text on your computer, install the offline translation model and ask for `backend="local"`.
 
 <div align="center">
 
-| **7** | **87,199** | **362,437** | **78,303** | **252,783** | **26** |
+| **7** | **87,199** | **362,437** | **78,303** | **252,783** | **27** |
 | :---: | :---: | :---: | :---: | :---: | :---: |
 | South Estonian<br />Varieties | Dictionary<br />Entries | Attested Corpus<br />Sentences | Human Parallel<br />Pairs | LE-WordNet<br />Senses | Read-Only<br />MCP Tools |
 
@@ -58,19 +58,19 @@ Low-resource Finnic languages — **Võro, Seto, Mulgi, Tartu**, and the histori
 <div align="center">
   <img src="https://raw.githubusercontent.com/south-estonian-nlp/south-estonian-mcp/main/assets/chatgpt-using-mcp-example.gif" alt="South Estonian MCP in ChatGPT" width="70%" />
   <br />
-  <sub><b>Remote MCP over HTTP (Modal)</b> — Connecting hosted South Estonian tools to ChatGPT</sub>
+  <sub>Hosted South Estonian tools connected to ChatGPT (<b>remote MCP over HTTP on Modal</b>)</sub>
 </div>
 
 ### What you can ask your AI
 
-Once connected, your assistant automatically chains the right linguistic tools instead of guessing:
+Once connected, your assistant can combine these tools to look things up and check its own writing. These are made-up examples, and the assistant picks the tools itself, so the actual calls may differ:
 
-| Prompt | MCP Tool Chain |
+| Example prompt | Tools that can help |
 | :--- | :--- |
-| *"How do you say 'forest' or 'tomorrow' in Võro, Seto, and Mulgi, and show me real corpus examples?"* | `lookup_words` → `find_cognates` → `search_corpus` |
-| *"Check this Võro paragraph for Standard Estonian influence, copula agreement, and spelling."* | `lint_text` → `check_purity` → `spellcheck` → `grammar_check` |
-| *"Inflect the Võro noun `kiil` across singular and plural cases, and check the grammar guide for negation."* | `generate_paradigm` → `get_grammar_resource` |
-| *"Find synonyms, hypernyms, and human-translated sentences for `mõts` in Seto and Võro."* | `lookup_south_estonian_wordnet` → `get_south_estonian_wordnet_relations` → `search_parallel_examples` |
+| *"How do you say 'forest' or 'tomorrow' in Võro, Seto, and Mulgi, and show me real corpus examples?"* | `lookup_words`, `find_cognates`, `search_corpus` |
+| *"Check this Võro paragraph for Standard Estonian influence, copula agreement, and spelling."* | `lint_text`, `check_purity`, `spellcheck`, `grammar_check` |
+| *"Inflect the Võro noun `kiil` across singular and plural cases, and check the grammar guide for negation."* | `generate_paradigm`, `get_grammar_resource` |
+| *"Find synonyms, hypernyms, and human-translated sentences for `mõts` in Seto and Võro."* | `lookup_south_estonian_wordnet`, `get_south_estonian_wordnet_relations`, `search_parallel_examples` |
 
 ---
 
@@ -125,7 +125,7 @@ Claude Desktop, Cursor, Windsurf and other clients with a JSON config:
 If the client does not find the command, use the full path that `which south-estonian-mcp` prints.
 
 #### Hosted / Remote MCP (Serverless on Modal)
-Deploy a private stateless HTTP endpoint that **scales to zero on Modal's free tier** — ideal for ChatGPT, web clients, or shared teams. See [DEPLOY.md](https://github.com/south-estonian-nlp/south-estonian-mcp/blob/main/DEPLOY.md).
+Deploy a private stateless HTTP endpoint that **scales to zero on Modal's free tier**. It works well for ChatGPT, web clients, or shared teams. See [DEPLOY.md](https://github.com/south-estonian-nlp/south-estonian-mcp/blob/main/DEPLOY.md).
 
 ---
 
@@ -138,10 +138,10 @@ Coverage in the `v1.2.0` Hugging Face release (`south-estonian-nlp/south-estonia
 | **Võro** | `vro` | ✅ Yes (137k WN senses) | ✅ Yes | ✅ Yes | ✅ Full guides + rules | ✅ Analyser, generator, speller, hyphenator |
 | **Seto** | `seto` | ✅ Yes (49k WN senses) | ✅ Yes | ✅ Yes | ✅ Full guides + rules | ✅ Analyser, generator, speller |
 | **Mulgi** | `mulgi` | ✅ Yes (46k WN senses) | ✅ Yes | ✅ Yes | ✅ Full guides + rules | ✅ Analyser, generator, speller |
-| **Tartu** | `tartu` | ✅ Yes (17.6k WN senses) | 📊 Word frequencies | — | ✅ Full guides + rules | — |
-| **Leivu** | `leivu` | ✅ Yes (971 WN senses) | — | — | ✅ Full guides + rules | — |
-| **Lutsi** | `lutsi` | ✅ Yes (1.8k WN senses) | — | — | ✅ Full guides + rules | — |
-| **Kraasna** | `kraasna` | ✅ Yes (39 WN senses) | — | — | ✅ Full guides + rules | — |
+| **Tartu** | `tartu` | ✅ Yes (17.6k WN senses) | 📊 Word frequencies | No | ✅ Full guides + rules | No |
+| **Leivu** | `leivu` | ✅ Yes (971 WN senses) | No | No | ✅ Full guides + rules | No |
+| **Lutsi** | `lutsi` | ✅ Yes (1.8k WN senses) | No | No | ✅ Full guides + rules | No |
+| **Kraasna** | `kraasna` | ✅ Yes (39 WN senses) | No | No | ✅ Full guides + rules | No |
 
 ---
 
@@ -156,7 +156,7 @@ Tools answer with compact JSON. Long answers are shortened to about 20,000 chara
 | **Lexicon &amp; WordNet** | `lookup_words`, `search_dictionary_semantic`, `find_cognates`, `lookup_south_estonian_wordnet`, `get_south_estonian_wordnet_relations` | Multi-variety dictionary lookup (also by inflected form or older spelling), hybrid/vector semantic search (`voyage-4-large` index), cross-variety cognate discovery, and LE-WordNet synsets/relations (antonyms, hypernyms, hyponyms). |
 | **Corpus &amp; Parallel** | `search_corpus`, `get_word_usage_examples`, `find_word_combinations`, `search_parallel_examples`, `word_exists_in_bag` | Attested real-world usage snippets with source attribution, human-translated bilingual pairs, and word frequency checks across all 7 varieties. |
 | **Purity &amp; Proofing** | `lint_text`, `check_purity`, `find_unknown_words`, `find_unrecognized_words`, `count_text` | Find Standard Estonian words by combining ending rules, the GiellaLT analyser, Estonian vocabulary and language identification; grammar rules, OOV scanning, and corpus attestation checks. |
-| **Morphology *(GiellaLT)*** | `analyze_word`, `generate_forms`, `generate_paradigm`, `suggest_correction`, `spellcheck`, `grammar_check` | Finite-state morphological analysis, full inflectional paradigms, hyphenation, ranked spelling suggestions, and a sentence-level check with 27 mostly experimental grammar rules for Võro, Seto, and Mulgi. |
+| **Morphology *(GiellaLT)*** | `analyze_word`, `generate_forms`, `convert_estonian_forms`, `generate_paradigm`, `suggest_correction`, `spellcheck`, `grammar_check` | Finite-state morphological analysis, Estonian-to-South-Estonian form conversion (via optional Vabamorf), full inflectional paradigms, hyphenation, ranked spelling suggestions, and a sentence-level check with native Divvun `.zcheck` checkers (27 mostly experimental grammar rules) for Võro, Seto, and Mulgi. |
 | **Translation &amp; ID** | `translate_mt`, `classify_language` | Machine translation via TartuNLP Neurotõlge (or optional local offline MT) and variety classification across South Estonian languages. |
 | **References &amp; Health** | `get_grammar_resource`, `get_language_stats`, `check_setup` | Load curated Markdown grammar/orthography guides, inspect database statistics per language, and verify installed optional backends. |
 
@@ -165,11 +165,11 @@ Tools answer with compact JSON. Long answers are shortened to about 20,000 chara
 
 #### MCP Resources
 Clients that support MCP Resources can directly read:
-- `vro://grammar/noun-cases` — Võro noun, adjective, numeral, and pronoun declension
-- `vro://grammar/verb-conjugation` — Võro verb conjugation, moods, tenses, voice, and negation
-- `vro://grammar/orthography-and-standard` — Võro alphabet, glottal stop `q`, palatalization, high `õ`, and Võro Institute norms
-- `vro://guide/translator-prompt` — Step-by-step translator/post-editor workflow using these tools
-- `southestonian://language/{lang}/{topic}` — Standardized guides for all 7 varieties (`vro`, `seto`, `mulgi`, `tartu`, `leivu`, `lutsi`, `kraasna`) across topics: `overview`, `nouns`, `verbs`, `vocabulary`, `sources`, `guide`, `pronouns`, `comparison`, `numerals`, `inflection-tables`, `paradigms`
+- `vro://grammar/noun-cases`: Võro noun, adjective, numeral, and pronoun declension
+- `vro://grammar/verb-conjugation`: Võro verb conjugation, moods, tenses, voice, and negation
+- `vro://grammar/orthography-and-standard`: Võro alphabet, glottal stop `q`, palatalization, high `õ`, and Võro Institute norms
+- `vro://guide/translator-prompt`: Step-by-step translator/post-editor workflow using these tools
+- `southestonian://language/{lang}/{topic}`: Standardized guides for all 7 varieties (`vro`, `seto`, `mulgi`, `tartu`, `leivu`, `lutsi`, `kraasna`) across topics: `overview`, `nouns`, `verbs`, `vocabulary`, `sources`, `guide`, `pronouns`, `comparison`, `numerals`, `inflection-tables`, `paradigms`
 
 </details>
 
@@ -198,7 +198,7 @@ Two `v1.2.0` dataset editions are hosted on Hugging Face ([`south-estonian-nlp/s
 
 | Component | Edition / Tag | Scope &amp; Terms | Notes |
 | :--- | :---: | :---: | :--- |
-| **Project Code** | `v0.1.0` | **MIT** | Python server, scripts, docs, tests, Modal app ([LICENSE](https://github.com/south-estonian-nlp/south-estonian-mcp/blob/main/LICENSE)) |
+| **Project Code** | `v0.2.0` | **MIT** | Python server, scripts, docs, tests, Modal app ([LICENSE](https://github.com/south-estonian-nlp/south-estonian-mcp/blob/main/LICENSE)) |
 | **Language Identification Model** | in the package | **Apache-2.0** | Weights of [south-estonian-langid](https://huggingface.co/south-estonian-nlp/south-estonian-langid) |
 | **Open Dataset** | `v1.2.0` / `open` | **Noncommercial** *(open licences incl. CC BY-NC-SA 4.0)* | 87,199 dict entries, 354,704 sentences, 77,462 human parallel pairs, `voyage-4-large` vectors. No scraped website text. Install: `south-estonian-mcp setup --edition open` |
 | **Research Dataset** *(default)* | `v1.2.0` / `research` | **Noncommercial research only** | The open dataset plus 24 captured website sources whose reuse terms are unknown: 87,199 dict entries, 362,437 sentences, 78,303 human parallel pairs, `voyage-4-large` vectors |

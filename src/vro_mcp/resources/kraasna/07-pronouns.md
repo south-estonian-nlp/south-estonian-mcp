@@ -5,9 +5,9 @@
 | Case | 1SG | 2SG | 3SG | 1PL | 2PL | 3PL |
 |---|---|---|---|---|---|---|
 | **Nominative** | `maˀ` | `sa`, `saˀ` | `timä`, `tä` | `mī` | `tī` | `nä` |
-| **Genitive** | `mu`, `minu` | `sinu` | `timä` | `mī` | — | — |
-| **Partitive** | — | — | `tim̆mä`, `tim̆mǟ` | `meì[d]gi` | — | `näid` |
-| **Allative** | `muɫ̆ɫè͔`, `muɫɫè͔` | `suɫ̆ɫè͔` | `timäle`, `tälle`, `täl̆lè` | — | `t́ḕĺe` | `näĭĺe` |
+| **Genitive** | `mu`, `minu` | `sinu` | `timä` | `mī` | - | - |
+| **Partitive** | - | - | `tim̆mä`, `tim̆mǟ` | `meì[d]gi` | - | `näid` |
+| **Allative** | `muɫ̆ɫè͔`, `muɫɫè͔` | `suɫ̆ɫè͔` | `timäle`, `tälle`, `täl̆lè` | - | `t́ḕĺe` | `näĭĺe` |
 | **Adessive** | `muɫ`, `muł̅` | `suɫ̀` | `täl`, `t́äl` | `meil`, `miel` | `teil` | `ńäil` |
 
 *Note: Allative `-lE` is geminated only in pronouns (`muɫ̆ɫè͔`, `suɫ̆ɫè͔`, `tälle`), not in nouns.*

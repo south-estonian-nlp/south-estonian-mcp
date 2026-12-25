@@ -12,7 +12,8 @@ from . import combinations, langid, purity
 from .cognates import merge_sets, split_by_stem
 from .config import Settings
 from .correction import CorrectionSuggester
-from .db import HAS_VECTOR_SEARCH, SouthEstonianStore, libsql, normalize_db_text
+from .db import HAS_VECTOR_SEARCH, SouthEstonianStore, _norm_gloss, libsql, normalize_db_text
+from . import estonian_morph
 from .estonian_leakage import (
     SOUTH_ESTONIAN_LANGS,
     EstonianLeakageLinter,
@@ -28,6 +29,7 @@ from .tokenization import tokenize
 # they are capped low; the word-bag and analyzer tools return tiny per-item
 # results and can take many more inputs in one call.
 LOOKUP_CAP = 15
+CONVERT_CAP = 50
 USAGE_CAP = 15
 EXISTS_CAP = 100
 ANALYZE_CAP = 100
@@ -115,6 +117,25 @@ RESOURCE_TOPICS: dict[str, str] = {
     "11": "11-paradigms.md",
     "11-paradigms": "11-paradigms.md",
 }
+
+
+def _south_estonian_lemmas(et_lemma: str, entries: list[dict[str, Any]]) -> list[str]:
+    """Headwords whose `et` gloss is exactly the Estonian lemma (or identical headwords)."""
+    key = _norm_gloss(et_lemma)
+    out: list[str] = []
+    for entry in entries:
+        exact = entry.get("matched_via") == "headword" or any(
+            key in {_norm_gloss(part) for part in re.split(r"[;,]", str(d.get("text") or ""))}
+            for d in entry.get("definitions") or []
+            if d.get("target_lang") == "et"
+        )
+        if not exact:
+            continue
+        # Dictionary notation: '.' marks compound boundaries (jumala.orjus).
+        headword = str(entry.get("headword") or "").replace(".", "").strip(" ,;")
+        if headword and " " not in headword and headword not in out:
+            out.append(headword)
+    return out
 
 
 def _prepare_batch(value: str | list[str] | None, cap: int) -> tuple[list[str], int]:
@@ -676,6 +697,7 @@ class VroTools:
         mode: str = "hybrid",
         origin_filter: str | None = None,
         include_context: bool = False,
+        include_low_quality: bool = False,
         limit: int = 10,
         include_urls: bool = False,
     ) -> dict[str, Any]:
@@ -703,6 +725,7 @@ class VroTools:
                 mode=mode_norm,
                 origin_filter=origin_filter,
                 include_context=include_context,
+                include_low_quality=include_low_quality,
                 limit=limit,
                 include_urls=include_urls,
             )
@@ -1230,6 +1253,94 @@ class VroTools:
             )
         return result
 
+    def convert_estonian_forms(
+        self,
+        words: str | list[str],
+        *,
+        lang: str = "vro",
+        limit: int = 3,
+    ) -> dict[str, Any]:
+        """Estonian word form -> same-category South Estonian form(s).
+
+        Vabamorf analyses the Estonian form (lemma + case/person), the dictionary
+        maps the Estonian lemma to South Estonian lemmas via exact `et` glosses,
+        GiellaLT generates the matching form, and corpus frequency ranks results.
+        """
+        try:
+            canon_lang = normalize_giella_lang(lang)
+        except ValueError as exc:
+            return {"error": "invalid_parameter", "detail": str(exc)}
+        status = estonian_morph.availability()
+        if not status["available"]:
+            return {"error": "estonian_analyzer_unavailable", **status}
+        word_list, dropped = _prepare_batch(words, CONVERT_CAP)
+        per_word = max(1, min(int(limit), 10))
+
+        readings = {word: estonian_morph.analyze(word) for word in word_list}
+        et_lemmas = sorted({r["lemma"] for rs in readings.values() for r in rs})
+        store = self._get_south_estonian()
+        se_lemmas: dict[str, list[str]] = {}
+        if et_lemmas:
+            found = store.lookup_words(
+                et_lemmas, lang=canon_lang, target_lang="et",
+                include_inflections=False, include_examples=False, limit=15,
+            )
+            for et_lemma in et_lemmas:
+                se_lemmas[et_lemma] = _south_estonian_lemmas(et_lemma, found.get(et_lemma, []))
+
+        # (word, et reading, se lemma, giella tags) for every combination worth generating.
+        jobs: list[tuple[str, dict[str, str], str, str]] = []
+        for word, rs in readings.items():
+            for reading in rs:
+                for tags in estonian_morph.giella_tags(reading["pos"], reading["form"]):
+                    for se_lemma in se_lemmas.get(reading["lemma"], [])[:6]:
+                        jobs.append((word, reading, se_lemma, tags))
+        generated: dict[str, list[str]] = {}
+        if jobs:
+            gen = self.giella.generate_many([f"{lemma}+{tags}" for _, _, lemma, tags in jobs], lang=canon_lang)
+            if not gen.get("available"):
+                return gen
+            generated = gen.get("results", {})
+        all_forms = sorted({f for forms in generated.values() for f in forms})
+        freq = (
+            {w: info["total_count"] for w, info in store.word_exists_in_bag_many(all_forms, lang=canon_lang).items()}
+            if all_forms else {}
+        )
+
+        out: dict[str, Any] = {}
+        for word, rs in readings.items():
+            if not rs:
+                out[word] = {"error": "not_recognized_as_estonian"}
+                continue
+            forms: dict[str, dict[str, Any]] = {}
+            for w, reading, se_lemma, tags in jobs:
+                if w != word:
+                    continue
+                for form in generated.get(f"{se_lemma}+{tags}", []):
+                    forms.setdefault(form, {"form": form, "lemma": se_lemma, "tags": tags, "freq": freq.get(form, 0)})
+            ranked = sorted(forms.values(), key=lambda f: -f["freq"])
+            if ranked and ranked[0]["freq"] > 0:
+                # Never-attested forms of rare synonyms are noise once an attested form exists.
+                ranked = [f for f in ranked if f["freq"] > 0]
+            item: dict[str, Any] = {
+                "estonian": [f"{r['lemma']} {r['pos']} {r['form']}".strip() for r in rs],
+                "forms": ranked[:per_word],
+            }
+            if not forms:
+                supported = any(estonian_morph.giella_tags(r["pos"], r["form"]) for r in rs)
+                candidates = sorted({l for r in rs for l in se_lemmas.get(r["lemma"], [])})
+                item["note"] = (
+                    "no South Estonian lemma with this exact Estonian gloss" if not candidates
+                    else "GiellaLT could not generate this form for the candidate lemmas" if supported
+                    else "unsupported word class or form; use the lemmas with generate_paradigm"
+                )
+                if candidates:
+                    item["lemmas"] = candidates[:6]
+            out[word] = item
+        if dropped:
+            out["_dropped"] = dropped
+        return out
+
     def generate_forms(
         self,
         lemma: str,
@@ -1468,6 +1579,7 @@ class VroTools:
                 for (name, info), option in zip(model_checks.items(), ("semantic", "mt"), strict=True)
             },
             "giella": self.giella.availability(),
+            "estonian_morph": {"vabamorf": estonian_morph.availability()},
             "assets": {
                 "resources": {"available": resources_ok, "path": str(self.settings.resources_dir)},
                 "rules": {"available": rules_ok, "path": str(self.settings.rules_dir)},

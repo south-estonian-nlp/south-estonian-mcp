@@ -2,13 +2,13 @@
 
 ## Demonstrative Pronouns
 
-Tartu characteristically uses a **two-way demonstrative system** (with a third medial pronoun in the South group — Otepää, Rõngu, Sangaste). Frequent use of `too` / `tuu` and `nuu` is a hallmark of Tartu speech.
+Tartu characteristically uses a **two-way demonstrative system** (with a third medial pronoun in the South group: Otepää, Rõngu, Sangaste). Frequent use of `too` / `tuu` and `nuu` is a hallmark of Tartu speech.
 
 | Distance | Singular | Plural |
 |---|---|---|
 | **Proximal ('this')** | `sii` ~ `si`, `seo`, `seesinane` | `nii` ~ `ni` ~ `ne` |
 | **Distal / abstract ('that')** | `tuu` ~ `tu` / `too` | `nuu` ~ `nu` |
-| **Medial ('that there', South Tartu)** | `taa` | — |
+| **Medial ('that there', South Tartu)** | `taa` | - |
 
 ## Interrogative & Relative Pronouns
 

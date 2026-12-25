@@ -18,12 +18,12 @@ Per Paul Hagu & Karl Pajusalu (*Seto keele teejuht*, 2021, p. 26 & p. 29):
   - `-si` / `-(d)se / -(d)sõ`
   - stem palatalization (`ol'`, `tull'`)
   - or minimal/zero suffix in certain `-u`/`-ü` verbs.
-- **Reportative / Evidential Mood:** `-v` / `-vat` / `-vät` and auxiliary-free past participles in narrative can mark reported information — render with Estonian *olevat / kuuldavasti* rather than as directly witnessed fact!
+- **Reportative / Evidential Mood:** `-v` / `-vat` / `-vät` and auxiliary-free past participles in narrative can mark reported information; render with Estonian *olevat / kuuldavasti* rather than as directly witnessed fact!
 - **Active / Passive Participles:** Active `-nu'`/`-nü'` (not `-nud`); passive `-t`/`-d`, plural `-tu'`/`-du'` (not `-tud`/`-dud`).
 - **Characteristic Supine (`ma`-forms) with `-h` / `-st` / `-lda'`:**
   - `tulõmah` = coming / in the act of coming (supine inessive `-mAh`)
   - `tulõmast` = from coming (supine elative `-mAst`)
-  - `tulõmalda'` / `elämäldä'` = without coming/living (supine abessive `-mAldA'`) — always preserve the absent-action meaning!
+  - `tulõmalda'` / `elämäldä'` = without coming/living (supine abessive `-mAldA'`); always preserve the absent-action meaning!
 
 ## Negation: Preverbal & Postposed / Fused (Never Strip!)
 - **Present:** `ei` / `õi` OR postposed/fused: **`olõ-õi` / `olõ-i`** ("is not"), `võta-ai'` ("does not take").

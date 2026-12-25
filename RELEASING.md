@@ -59,7 +59,7 @@ For each release, set the version in `pyproject.toml` and `CITATION.cff`, merge
 to `main`, then push a matching tag:
 
 ```sh
-git tag v0.1.0 && git push origin v0.1.0
+git tag v0.2.0 && git push origin v0.2.0
 ```
 
 To check the package locally without uploading it:

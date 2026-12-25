@@ -1,6 +1,6 @@
 # Võro orthography and standard language: rules reference
 
-Scope: the **writing system** (*kiräviis*) and **standard-language** orientation —
+Scope: the **writing system** (*kiräviis*) and **standard-language** orientation:
 the alphabet, the glottal stop `q`, palatalization, the high õ, length spelling
 (`s`, `h`, `j`, overlength), negation spelling, and guidance on producing the
 Võro Institute literary standard rather than a narrow dialect. It closes with a
@@ -68,7 +68,7 @@ The current norm follows the corrections adopted by the Võru Institute's
 dictionary working group on 12 September and 7 November 2005:
 
 - Mark the glottal stop (`q`) and palatalization (`'`) **less** than older usage
-  did — only where genuinely necessary, **above all where they distinguish
+  did: only where genuinely necessary, **above all where they distinguish
   meaning**. Do not mark them by default.
 - Write the **high õ** (formerly `y`) with ordinary **õ**; it never distinguishes
   meaning.
@@ -178,7 +178,7 @@ Wikipedia, e.g. *kor'as'* for *koŕaś*).
   asjo, kandja, võtja;
 - e) **before front vowels**: lävi, nägo, veleq, keele, küle, näläne, käng, sälg.
 
-It **may** be written at noun endings etc. when special attention is wanted —
+It **may** be written at noun endings etc. when special attention is wanted,
 e.g. to keep meanings apart (*palk* vs *palk´*, *vaśk* vs *vask´*), for rhyme, or
 similar emphasis.
 
@@ -202,13 +202,13 @@ Overlength (third quantity) is otherwise not marked, but several letters have
 single/double conventions:
 
 - **Raised mid-high overlong vowels** are written with the same letters as the
-  high vowels — `ii`, `uu`, `üü`: *kiil, keele, kiilt; kuul, kooli, kuuli;
+  high vowels (`ii`, `uu`, `üü`): *kiil, keele, kiilt; kuul, kooli, kuuli;
   küük, köögi, küüki*. Overlong õ is written plain: *mõõk, mõõga, mõõka*.
 - **`s`** is single when short (*viis, kuus, kaas, raas*) or half-long (*katus,
   parandas, suurõs, tetäs, makas, miis, kaes*), and double when long (*mass,
   päss, huss, häüss, poiss, kauss*).
 - **`h`** is single when short (*raha, ilosahe*) or half-long (*tah, mõtsah*),
-  and double when long (*rahha, kihhä*) — **but** long `h` is written single
+  and double when long (*rahha, kihhä*), **but** long `h` is written single
   after a long vowel or diphthong (*maaha, tüühü, vaihõl, laiha*) and in the
   third syllable of four-syllable words (*rabahama, unõhuma, saisahutma,
   kabõhõnõ, sagõhõlõ*).
@@ -259,8 +259,8 @@ throughout a whole text.
 
 ## Standard-language orientation
 
-Aim for the **Võro Institute literary standard** (*standardkiil*) — the variety
-used in Institute teaching materials, dictionaries and most published Võro — not
+Aim for the **Võro Institute literary standard** (*standardkiil*), the variety
+used in Institute teaching materials, dictionaries and most published Võro, not
 a single village's dialect. The standard deliberately balances a maximally old,
 "concentrated" Võro against a South-Estonian average, steering clear of the most
 sharply divergent local features so the text reads naturally across all corners
@@ -273,10 +273,10 @@ Concrete standard choices (full detail in the morphology files):
 - The **inessive** is written `-(h)n`, read as `-n`, `-h` or `-hn`, with the
   `-n` variant generally preferred in the standard: *mõtsa(h)n*, *talon*.
 - **Vowel harmony is alive** in Võro (unlike modern Estonian): endings take a
-  front or back form by the stem — *külä*, *küsünüq*, *hõbõhõnõ*; *talolõ* vs
+  front or back form by the stem: *külä*, *küsünüq*, *hõbõhõnõ*; *talolõ* vs
   *keelele*. The cover-symbol notation for this is in `noun-cases.md`.
 - Võro has **two present 3rd-person types** (s-final *kirotas* vs endingless
-  *and*) and **two negation strategies** — see `verb-conjugation.md`.
+  *and*) and **two negation strategies** (see `verb-conjugation.md`).
 
 When coining or borrowing, the standard prefers native derivation and careful
 adaptation, and avoids loans where a Võro word already exists. A few Institute
@@ -327,5 +327,5 @@ Function words and pronouns:
 
 ## See also
 
-- `noun-cases.md` — case and number formation (nouns, adjectives, numerals).
-- `verb-conjugation.md` — moods, tenses, person/number, voice, negation, infinite forms.
+- `noun-cases.md`: case and number formation (nouns, adjectives, numerals).
+- `verb-conjugation.md`: moods, tenses, person/number, voice, negation, infinite forms.

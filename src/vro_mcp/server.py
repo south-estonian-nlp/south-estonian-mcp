@@ -422,6 +422,7 @@ def create_server(allowed_hosts: list[str] | None = None) -> Any:
         mode: SearchMode = "hybrid",
         origin_filter: str | None = None,
         include_context: bool = False,
+        include_low_quality: bool = False,
         limit: int = 10,
         include_urls: bool = False,
     ) -> dict[str, Any]:
@@ -431,6 +432,9 @@ def create_server(allowed_hosts: list[str] | None = None) -> Any:
         and Latvian. `origin_filter`
         accepts 'human', 'llm', 'mt' (or comma-separated). Omits raw quality
         scores when clean and surfaces warnings only when thresholds are crossed.
+        By default skips untranslated copies, weak vector-only matches, and
+        MT/LLM pairs the quality rater flagged as poor; set
+        `include_low_quality=True` to keep them.
         """
         return tools.search_parallel_examples(
             query,
@@ -439,6 +443,7 @@ def create_server(allowed_hosts: list[str] | None = None) -> Any:
             mode=mode,
             origin_filter=origin_filter,
             include_context=include_context,
+            include_low_quality=include_low_quality,
             limit=limit,
             include_urls=include_urls,
         )
@@ -568,6 +573,24 @@ def create_server(allowed_hosts: list[str] | None = None) -> Any:
         full declension/conjugation table without specifying GiellaLT tags.
         """
         return tools.generate_forms(lemma, tags=tags, lang=lang)
+
+    @_tool()
+    def convert_estonian_forms(
+        words: str | list[str],
+        lang: GiellaLang = "vro",
+        limit: int = 3,
+    ) -> dict[str, Any]:
+        """
+        Convert Standard Estonian word forms (up to 50) into the matching
+        South Estonian form in `vro`, `seto`, or `mulgi`, e.g. `kirikusse` ->
+        `kerikuhe`, `lähen` -> `lää`. Vabamorf analyses the Estonian form, the
+        dictionary maps the lemma by exact Estonian gloss, GiellaLT generates
+        the same case/person, and corpus `freq` ranks results (up to `limit`).
+        Ambiguous forms return every reading. When nothing can be generated
+        (adverbs, pronouns, missing lemma) a `note` and candidate `lemmas` are
+        returned for `generate_paradigm` or `lookup_words`.
+        """
+        return tools.convert_estonian_forms(words, lang=lang, limit=limit)
 
     @_tool()
     def generate_paradigm(

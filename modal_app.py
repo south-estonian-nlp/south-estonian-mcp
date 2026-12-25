@@ -42,6 +42,16 @@ def hydrate_release_data(edition: str, revisions: dict[str, str], force: bool = 
     data.commit()
 
 
+@app.function(image=image, volumes={"/data": data}, cpu=2.0, memory=4096, timeout=1800)
+def prepare_vectors():
+    """Write the exact-search vector files next to the database so cold starts stay short."""
+    from vro_mcp import exact_vectors
+
+    data.reload()
+    exact_vectors.main(["/data/south_estonian_public.db"])
+    data.commit()
+
+
 @app.local_entrypoint()
 def hydrate_release():
     names = ("VRO_DATA_HF_REPO", "VRO_DATA_REV", "VRO_GIELLA_HF_REPO", "VRO_GIELLA_HF_REVISION")
@@ -50,6 +60,7 @@ def hydrate_release():
         revisions={name: os.environ[name] for name in names if os.getenv(name)},
         force=os.getenv("FORCE_DATA", "0") == "1",
     )
+    prepare_vectors.remote()
 
 
 @app.function(

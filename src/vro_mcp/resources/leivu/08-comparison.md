@@ -14,5 +14,5 @@ Leivu exhibits four attested comparative strategies, combining Finnic locational
 2. **Goal-marking `vasta` ('towards') + partitive:**
    - `tuu om kümme aastagut nuorõb vasta minnu` ('s/he is ten years younger than me')
 3. **Neutral particle `ku(i)` ('than').**
-4. **Negative-marker particle (`ei`, past `is`) and negative + 'than' (`eiq ku`, `eikku`, `e ku`, `isku`)** — calqued on Latvian `ne` / `nekā`:
+4. **Negative-marker particle (`ei`, past `is`) and negative + 'than' (`eiq ku`, `eikku`, `e ku`, `isku`)**, calqued on Latvian `ne` / `nekā`:
    - `küla laib om magusamb eiq ku uma laib` ('bread eaten as a guest is sweeter than one's own')

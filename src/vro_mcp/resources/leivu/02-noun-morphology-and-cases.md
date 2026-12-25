@@ -11,5 +11,5 @@
 
 ## Pronouns & Demonstratives
 - `tuu` ("that, he/she/it"): `"tuu om kümme aastagu-t nuorõ-b vasta minnu"` ("that one is ten years younger than me").
-- `minnu` ("me" partitive); `uma` ("own"); `nu` / `nuo` ("need / now", check syntactic slot — `"nu ua `kiitmise `piehmest"` = "need tuleb pehmeks keeta").
+- `minnu` ("me" partitive); `uma` ("own"); `nu` / `nuo` ("need / now", check syntactic slot: `"nu ua `kiitmise `piehmest"` = "need tuleb pehmeks keeta").
 - Avoid importing Standard Estonian `-sse`, `-desse/-tesse`, `-sid`, or `-ks` translative into Leivu.

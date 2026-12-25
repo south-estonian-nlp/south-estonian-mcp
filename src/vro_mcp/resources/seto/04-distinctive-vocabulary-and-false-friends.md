@@ -5,7 +5,7 @@
 | --- | --- | --- |
 | `s´oo` / `sjoo` / `s´ooaastaganõ` | *see* / *tänavune* | Characteristic palatalized `s´`; contrast Mulgi `sii`, Võro `seo` |
 | `om` / `omma'` / `ommava'` | *on* / is, are | 3pl `ommava'` especially common in Seto |
-| `olõ-õi` / `olõ-i` | *ei ole* / is not (pres.) | Postposed negation clitic — never read as affirmative! |
+| `olõ-õi` / `olõ-i` | *ei ole* / is not (pres.) | Postposed negation clitic; never read as affirmative! |
 | `olõ-õs` / `olõ-s` | *ei olnud* / was not (past) | Past postposed negation clitic |
 | `sõir` (gen. `sõira`) | Traditional Seto curd cheese | Cultural signature term (`sõirameistri'`) |
 | `hanśa` / `hans´a` | Traditional Seto rye distillate | Cultural lexicon (`hans´ameistri'`) |
