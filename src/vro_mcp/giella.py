@@ -51,17 +51,14 @@ def normalize_giella_lang(lang: str | None = None) -> str:
 _FST_FILES = {"analyzer": "analyser-gt-desc.hfstol", "generator": "generator-gt-norm.hfstol"}
 _HYPHENATOR = "hyphenator-gt-desc.hfstol"
 _SETUP_HINT = "Run `south-estonian-mcp setup --giella` to download the GiellaLT files."
-_LOCAL_BINS = (
-    Path(__file__).resolve().parents[3] / "giellalt-south-estonian-dict/.tools/apertium/bin",
-    Path(__file__).resolve().parents[3] / "giellalt-south-estonian/.tools/apertium/bin",
-)
+_LOCAL_BINS = (Path(__file__).resolve().parents[3] / ".tools/apertium/bin",)
 _NOT_IN_LEXICON = re.compile(r'^"(.+)" is NOT in the lexicon')
 _SUGGESTION = re.compile(r"^(.+?)\s+(-?\d+(?:\.\d+)?)$")
 _ALPHABET = "abdeghijklmnoprstuvõäöüqšž'"
 
 
 def _binary(name: str) -> str | None:
-    """A GiellaLT command-line tool on PATH, or in a sibling GiellaLT checkout."""
+    """A GiellaLT command-line tool on PATH, or in `.tools` next to this repository."""
     found = shutil.which(name)
     if found:
         return found
