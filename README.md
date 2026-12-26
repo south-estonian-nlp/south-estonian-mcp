@@ -17,7 +17,7 @@
   <a href="https://pypi.org/project/south-estonian-mcp/"><img src="https://img.shields.io/pypi/v/south-estonian-mcp?style=flat-square&label=PYPI&color=FAF8F4&labelColor=18181B" alt="PyPI version" /></a>
   <a href="https://github.com/south-estonian-nlp/south-estonian-mcp/blob/main/LICENSE"><img src="https://img.shields.io/badge/LICENSE-MIT%20%2B%20APACHE--2.0-D91C2B?style=flat-square&labelColor=18181B" alt="MIT and Apache-2.0 licences" /></a>
   <a href="https://huggingface.co/datasets/south-estonian-nlp/south-estonian-mcp-data"><img src="https://img.shields.io/badge/DATASET-HF%20v1.2.0-FAF8F4?style=flat-square&labelColor=18181B" alt="Dataset HF v1.2.0" /></a>
-  <a href="https://huggingface.co/south-estonian-nlp/south-estonian-giellalt"><img src="https://img.shields.io/badge/GIELLALT-v3.5.0%20FST-D91C2B?style=flat-square&labelColor=18181B" alt="GiellaLT v3.5.0 FST" /></a>
+  <a href="https://huggingface.co/south-estonian-nlp/south-estonian-giellalt"><img src="https://img.shields.io/badge/GIELLALT-v3.8.0%20FST-D91C2B?style=flat-square&labelColor=18181B" alt="GiellaLT v3.8.0 FST" /></a>
   <a href="#quick-start"><img src="https://img.shields.io/badge/LOCAL-NO%20API%20KEYS-FAF8F4?style=flat-square&labelColor=18181B" alt="Runs locally, no API keys" /></a>
 </p>
 
@@ -198,7 +198,7 @@ Two `v1.2.0` dataset editions are hosted on Hugging Face ([`south-estonian-nlp/s
 
 | Component | Edition / Tag | Scope &amp; Terms | Notes |
 | :--- | :---: | :---: | :--- |
-| **Project Code** | `v0.2.0` | **MIT** | Python server, scripts, docs, tests, Modal app ([LICENSE](https://github.com/south-estonian-nlp/south-estonian-mcp/blob/main/LICENSE)) |
+| **Project Code** | `v0.2.1` | **MIT** | Python server, scripts, docs, tests, Modal app ([LICENSE](https://github.com/south-estonian-nlp/south-estonian-mcp/blob/main/LICENSE)) |
 | **Language Identification Model** | in the package | **Apache-2.0** | Weights of [south-estonian-langid](https://huggingface.co/south-estonian-nlp/south-estonian-langid) |
 | **Open Dataset** | `v1.2.0` / `open` | **Noncommercial** *(open licences incl. CC BY-NC-SA 4.0)* | 87,199 dict entries, 354,704 sentences, 77,462 human parallel pairs, `voyage-4-large` vectors. No scraped website text. Install: `south-estonian-mcp setup --edition open` |
 | **Research Dataset** *(default)* | `v1.2.0` / `research` | **Noncommercial research only** | The open dataset plus 24 captured website sources whose reuse terms are unknown: 87,199 dict entries, 362,437 sentences, 78,303 human parallel pairs, `voyage-4-large` vectors |
