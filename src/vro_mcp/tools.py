@@ -4,6 +4,8 @@ import json
 import re
 import sqlite3
 import threading
+from collections import OrderedDict
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from pathlib import Path
 from typing import Any
@@ -41,6 +43,8 @@ _COUNT_WORD_RE = re.compile(
 )
 _SENTENCE_END_RE = re.compile(r"[.!?…]+(?:[\"')\]\}»”’]+)?(?=\s|$)")
 SUGGESTION_LIMIT = 3
+COMBINATIONS_LIMIT = 30
+COMBINATIONS_KEPT = 256  # words whose combinations stay in memory
 FINDING_LIMIT_DEFAULT = 10
 FINDING_LIMIT_MAX = 50
 CORPUS_POLICY_ID = "south-estonian-public-v2"
@@ -273,6 +277,8 @@ class VroTools:
         self.wordnet = SouthEstonianWordNet(settings.wordnet_xml)
         self.estonian_leakage = EstonianLeakageLinter()
         self._word_background = combinations.Background()
+        self._word_combinations: OrderedDict[tuple[Any, ...], dict[str, Any]] = OrderedDict()
+        self._lint_pool = ThreadPoolExecutor(max_workers=8, thread_name_prefix="lint")
         self._south_estonian_store: SouthEstonianStore | None = None
         self.correction_suggester = CorrectionSuggester(self._get_south_estonian(), self.giella)
         self._nano_runner: Any | None = None
@@ -587,10 +593,22 @@ class VroTools:
         forms = list(dict.fromkeys(spelling for form in forms for spelling in _spelling_variants(form)))
         try:
             store = self._get_south_estonian()
-            with store._connection() as conn:
-                background = self._word_background.get(conn, store._file_signature(), code)
-                found = combinations.combinations(
-                    conn, background, forms, code, lemmatize, max(1, min(int(limit), 30)))
+            signature = store._file_signature()
+            cache_key = (signature, code, tuple(forms))
+            with self._get_lock():
+                found = self._word_combinations.get(cache_key)
+                if found is not None:
+                    self._word_combinations.move_to_end(cache_key)
+            if found is None:
+                with store._connection() as conn:
+                    background = self._word_background.get(conn, signature, code)
+                    found = combinations.combinations(conn, background, forms, code, lemmatize, COMBINATIONS_LIMIT)
+                with self._get_lock():
+                    self._word_combinations[cache_key] = found
+                    while len(self._word_combinations) > COMBINATIONS_KEPT:
+                        self._word_combinations.popitem(last=False)
+            shown = found["combinations"][:max(1, min(int(limit), COMBINATIONS_LIMIT))]
+            found = {**found, "combinations": shown}
         except Exception as exc:
             return self._db_unavailable("south_estonian", self.settings.south_estonian_db, exc)
         return {"word": cleaned, "lang": code, **({"base_forms": base_forms} if base_forms else {}), **found}
@@ -1126,6 +1144,13 @@ class VroTools:
         }
         skipped: dict[str, str] = {}
 
+        # Spelling and grammar run in programs of their own, so they can work while the other checks run here.
+        started = {
+            check: self._lint_pool.submit(run, cleaned, lang=canon_lang, limit=finding_cap)
+            for check, run in (("spell", self.spellcheck), ("grammar", self.grammar_check))
+            if check in requested and giella_check_cap[check] in lang_caps
+        }
+
         for check in requested:
             required_cap = giella_check_cap.get(check)
             if required_cap is not None and required_cap not in lang_caps:
@@ -1158,7 +1183,7 @@ class VroTools:
                     out["unknown_words"] = res.get("unknown", [])
 
             elif check == "spell":
-                res = self.spellcheck(cleaned, lang=canon_lang, limit=finding_cap)
+                res = started["spell"].result()
                 out["checks_run"].append("spell")
                 if res.get("available") is False or res.get("error"):
                     out["spell"] = res
@@ -1170,7 +1195,7 @@ class VroTools:
                         out["spell_total_unknown"] = res["total_unknown"]
 
             elif check == "grammar":
-                res = self.grammar_check(cleaned, lang=canon_lang, limit=finding_cap)
+                res = started["grammar"].result()
                 out["checks_run"].append("grammar")
                 if res.get("available") is False or res.get("error"):
                     out["grammar"] = res

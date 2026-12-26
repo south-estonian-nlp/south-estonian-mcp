@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import re
 import shlex
@@ -92,6 +93,61 @@ def _load_fst(path: Path, _mtime: int) -> _Fst:
     return _Fst(path)
 
 
+class _Checker:
+    """One running divvun-checker. Starting it means loading a large file, so it is kept between texts."""
+
+    def __init__(self, command: list[str], env: dict[str, str]) -> None:
+        self._count = 0
+        self._process = subprocess.Popen(
+            command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env,
+        )
+
+    def lines(self, text: str, timeout: float = 60) -> list[str] | None:
+        """The checker's output for a text, or None when it stopped or took too long."""
+        process = self._process
+        assert process.stdin and process.stdout
+        self._count += 1
+        mark = f"zqx{self._count}"
+        while mark in text:
+            mark += "x"
+        data = f"{text}\n{mark}\n".encode("utf-8", "replace")
+
+        def send() -> None:
+            try:
+                process.stdin.write(data)
+                process.stdin.flush()
+            except (OSError, ValueError):
+                pass  # it stopped, so the reader below gets the end of the output
+
+        # Written from a thread, because the checker answers before it has read a long text.
+        threading.Thread(target=send, daemon=True).start()
+        timer = threading.Timer(timeout, process.kill)
+        timer.start()
+        out: list[str] = []
+        try:
+            for raw in process.stdout:
+                line = raw.decode("utf-8", "replace").rstrip("\n")
+                try:
+                    if json.loads(line).get("text") == mark:
+                        return out
+                except (ValueError, AttributeError):
+                    pass
+                if line.strip():
+                    out.append(line)
+            return None
+        finally:
+            timer.cancel()
+
+    def stop(self) -> None:
+        self._process.kill()
+        self._process.wait()
+        for pipe in (self._process.stdin, self._process.stdout):
+            try:
+                pipe.close()  # type: ignore[union-attr]
+            except OSError:
+                pass
+
+
 @dataclass(frozen=True)
 class CommandSpec:
     name: str
@@ -139,6 +195,8 @@ class GiellaAdapter:
         }
         self._availability_cache: dict[tuple[str, str], dict[str, Any]] = {}
         self._availability_lock = threading.Lock()
+        self._checkers: dict[str, tuple[int, _Checker]] = {}  # one idle checker per language, with its file's date
+        self._checkers_lock = threading.Lock()
 
     def analyze_words(self, words: list[str], *, lang: str = "vro") -> dict[str, Any]:
         """Analyze many words in ONE analyzer process. Results are keyed by the
@@ -471,7 +529,46 @@ class GiellaAdapter:
             return self._unavailable(spec, f"divvun-checker or {lang}.zcheck is missing", lang=lang)
         return {"available": True, "lang": lang}
 
+    def _ask_checker(self, text: str, lang: str) -> list[str] | None:
+        """Output of the running checker, started when there is no idle one. None when it failed."""
+        path = self._model(f"{lang}.zcheck", lang)
+        try:
+            version = path.stat().st_mtime_ns
+            with self._checkers_lock:
+                kept_version, checker = self._checkers.pop(lang, (version, None))
+            if checker is not None and kept_version != version:  # the file was replaced
+                checker.stop()
+                checker = None
+            if checker is None:
+                checker = _Checker(self._divvun_command(lang), self._env_for_lang(lang))
+        except OSError:
+            return None
+        lines = None
+        try:
+            lines = checker.lines(text)
+        finally:
+            with self._checkers_lock:
+                keep = lines is not None and lang not in self._checkers
+                if keep:
+                    self._checkers[lang] = (version, checker)
+            if not keep:
+                checker.stop()
+        return lines
+
+    def close(self) -> None:
+        """Stop the running checkers."""
+        with self._checkers_lock:
+            checkers = [checker for _, checker in self._checkers.values()]
+            self._checkers.clear()
+        for checker in checkers:
+            checker.stop()
+
     def _run_divvun(self, text: str, lang: str = "vro") -> dict[str, Any]:
+        if not self.commands["grammar"].command:
+            lines = self._ask_checker(text, lang)
+            if lines is not None:
+                return {"lines": lines}
+        # A command of the user's own, or a checker that failed: run it once, which also gives the error.
         try:
             done = subprocess.run(
                 self._divvun_command(lang), input=text + "\n", text=True, capture_output=True, timeout=60,

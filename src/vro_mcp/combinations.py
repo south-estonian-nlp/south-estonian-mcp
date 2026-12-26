@@ -65,8 +65,9 @@ def _read(conn: Any, ids: list[int], lang: str) -> Iterable[tuple[str, str]]:
     for i in range(0, len(ids), _CHUNK):
         chunk = ids[i : i + _CHUNK]
         yield from conn.execute(
+            # "+" keeps SQLite from reading the whole language index for every chunk.
             f"SELECT text, doc_id FROM corpus_units WHERE id IN ({','.join('?' * len(chunk))}) "
-            "AND lang = ?", (*chunk, lang),
+            "AND +lang = ?", (*chunk, lang),
         ).fetchall()
 
 
