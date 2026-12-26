@@ -198,6 +198,7 @@ def _spelling_variants(word: str) -> list[str]:
 def _lemmas(lines: list[str]) -> list[str]:
     """Dictionary forms from analyser output. A compound reading counts only when there is no other."""
     readings = [line.split("\t")[1] for line in lines if not line.rstrip().endswith("+?")]
+    readings = [reading for reading in readings if not reading.endswith("+X")]  # known form, unknown dictionary form
     whole = [reading for reading in readings if "#" not in reading]
     return list(dict.fromkeys(
         "".join(part.split("+", 1)[0] for part in reading.split("#")) for reading in whole or readings

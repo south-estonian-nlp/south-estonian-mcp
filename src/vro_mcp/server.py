@@ -542,7 +542,8 @@ def create_server(allowed_hosts: list[str] | None = None) -> Any:
         """
         Surgical morphological analysis via GiellaLT (`vro`, `mulgi`, or `seto`)
         for one or up to 100 words in one pass. Returns `{word: [analysis_strings]}`
-        (empty list = unrecognized). `hyphenate=True` adds `_hyphenation` with the
+        (empty list = unrecognized; `+X` = the form occurs in texts, but its
+        grammar is not known). `hyphenate=True` adds `_hyphenation` with the
         syllable breaks (`raa-ma-du-ko-go`). Treat output as guidance.
         """
         return tools.analyze_word(words, lang=lang, hyphenate=hyphenate)
