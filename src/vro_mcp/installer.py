@@ -21,7 +21,7 @@ HUB = "https://huggingface.co"
 DATA_REPO = os.getenv("VRO_DATA_HF_REPO", "south-estonian-nlp/south-estonian-mcp-data")
 DATA_REVISION = os.getenv("VRO_DATA_REV", "v1.2.0")
 GIELLA_REPO = os.getenv("VRO_GIELLA_HF_REPO", "south-estonian-nlp/south-estonian-giellalt")
-GIELLA_REVISION = os.getenv("VRO_GIELLA_HF_REVISION", "giella-v3.6.2")
+GIELLA_REVISION = os.getenv("VRO_GIELLA_HF_REVISION", "giella-v3.7.0")
 MT_REPO, MT_REVISION = "tartuNLP/m2m100_418M_smugri", "2d844b861f6f87161b4e4d1fbb0dde3ad1064142"
 SEMANTIC_REPO, SEMANTIC_REVISION = "voyageai/voyage-4-nano", "433ece5e27a1611e9360dd7134ecaaf79fb3681d"
 
@@ -95,7 +95,7 @@ def install_giella(settings: Settings) -> None:
         for lang in ("vro", "seto", "mulgi"):
             _download(f"{base}/{lang}/{lang}.zcheck", share / "voikko" / "4" / f"{lang}.zcheck")
     else:
-        _say("  skipping native grammar checkers (.zcheck, ~182 MB): divvun-checker is not installed. The FST rule fallback works without it")
+        _say("  skipping native grammar checkers (.zcheck, ~102 MB): divvun-checker is not installed. The FST rule fallback works without it")
     (share / ".giella-release").write_text(GIELLA_REVISION + "\n")
 
 
