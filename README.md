@@ -17,7 +17,7 @@
   <a href="https://pypi.org/project/south-estonian-mcp/"><img src="https://img.shields.io/pypi/v/south-estonian-mcp?style=flat-square&label=PYPI&color=FAF8F4&labelColor=18181B" alt="PyPI version" /></a>
   <a href="https://github.com/south-estonian-nlp/south-estonian-mcp/blob/main/LICENSE"><img src="https://img.shields.io/badge/LICENSE-MIT%20%2B%20APACHE--2.0-D91C2B?style=flat-square&labelColor=18181B" alt="MIT and Apache-2.0 licences" /></a>
   <a href="https://huggingface.co/datasets/south-estonian-nlp/south-estonian-mcp-data"><img src="https://img.shields.io/badge/DATASET-HF%20v1.2.0-FAF8F4?style=flat-square&labelColor=18181B" alt="Dataset HF v1.2.0" /></a>
-  <a href="https://huggingface.co/south-estonian-nlp/south-estonian-giellalt"><img src="https://img.shields.io/badge/GIELLALT-v3.8.0%20FST-D91C2B?style=flat-square&labelColor=18181B" alt="GiellaLT v3.8.0 FST" /></a>
+  <a href="https://huggingface.co/south-estonian-nlp/south-estonian-giellalt"><img src="https://img.shields.io/badge/GIELLALT-v3.8.1%20FST-D91C2B?style=flat-square&labelColor=18181B" alt="GiellaLT v3.8.1 FST" /></a>
   <a href="#quick-start"><img src="https://img.shields.io/badge/LOCAL-NO%20API%20KEYS-FAF8F4?style=flat-square&labelColor=18181B" alt="Runs locally, no API keys" /></a>
 </p>
 
@@ -49,7 +49,7 @@ Frontier models already write surprisingly good Võro and decent Mulgi. What is 
 </div>
 
 > [!NOTE]
-> **Pre-1.0:** Tools and versioned Hugging Face dataset releases (`v1.2.0`, `giella-v3.8.0`) are actively improved over time. Pin `VRO_DATA_REV` if you need a fixed, reproducible snapshot.
+> **Pre-1.0:** Tools and versioned Hugging Face dataset releases (`v1.2.0`, `giella-v3.8.1`) are actively improved over time. Pin `VRO_DATA_REV` if you need a fixed, reproducible snapshot.
 
 ---
 
@@ -131,9 +131,9 @@ Deploy a private stateless HTTP endpoint that **scales to zero on Modal's free t
 
 ## Language Coverage
 
-Coverage in the `v1.2.0` Hugging Face release (`south-estonian-nlp/south-estonian-mcp-data`) + `giella-v3.8.0` runtime bundle:
+Coverage in the `v1.2.0` Hugging Face release (`south-estonian-nlp/south-estonian-mcp-data`) + `giella-v3.8.1` runtime bundle:
 
-| Variety | Code | Dictionary &amp; WordNet | Attested Corpus | Parallel Pairs | Grammar &amp; Leakage Rules | GiellaLT v3.8.0 *(optional)* |
+| Variety | Code | Dictionary &amp; WordNet | Attested Corpus | Parallel Pairs | Grammar &amp; Leakage Rules | GiellaLT v3.8.1 *(optional)* |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
 | **Võro** | `vro` | ✅ Yes (137k WN senses) | ✅ Yes | ✅ Yes | ✅ Full guides + rules | ✅ Analyser, generator, speller, hyphenator |
 | **Seto** | `seto` | ✅ Yes (49k WN senses) | ✅ Yes | ✅ Yes | ✅ Full guides + rules | ✅ Analyser, generator, speller |
@@ -203,7 +203,7 @@ Two `v1.2.0` dataset editions are hosted on Hugging Face ([`south-estonian-nlp/s
 | **Open Dataset** | `v1.2.0` / `open` | **Noncommercial** *(open licences incl. CC BY-NC-SA 4.0)* | 87,199 dict entries, 354,704 sentences, 77,462 human parallel pairs, `voyage-4-large` vectors. No scraped website text. Install: `south-estonian-mcp setup --edition open` |
 | **Research Dataset** *(default)* | `v1.2.0` / `research` | **Noncommercial research only** | The open dataset plus 24 captured website sources whose reuse terms are unknown: 87,199 dict entries, 362,437 sentences, 78,303 human parallel pairs, `voyage-4-large` vectors |
 | **South Estonian WordNet** | `LE-WordNet v0.1.2` | **CC BY 4.0** *(source dictionaries keep their own terms)* | Bundled `lewn-public.xml`: 252,783 senses for 59,297 concepts, linked to Estonian Wordnet 2.7.0 &amp; Open English WordNet / CILI |
-| **GiellaLT Runtime** | `giella-v3.8.0` | **GPL-3.0** | Separate optional FST/speller bundle for Võro, Seto, and Mulgi ([GiellaLT](https://giellalt.github.io/)) |
+| **GiellaLT Runtime** | `giella-v3.8.1` | **GPL-3.0** | Separate optional FST/speller bundle for Võro, Seto, and Mulgi ([GiellaLT](https://giellalt.github.io/)) |
 
 For full source-level attribution, license evidence, and build audits, see:
 - [Coverage &amp; License Audit](https://github.com/south-estonian-nlp/south-estonian-mcp/blob/main/docs/public-data-audit.md)

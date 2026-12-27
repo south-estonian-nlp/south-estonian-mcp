@@ -273,7 +273,10 @@ class GiellaAdapter:
         fst = _load_fst(path, path.stat().st_mtime_ns)
         out: dict[str, str] = {}
         for word in words:
-            best = fst.lines(word)[0].split("\t")[1].replace("#", "-")  # "#" is a compound boundary
+            # The lowest weight is best, and the transducer does not sort its answers.
+            found = [line.split("\t") for line in fst.lines(word)]
+            best = min(found, key=lambda f: float("inf") if f[2] == "+?" else float(f[2]))[1]
+            best = best.replace("#", "-")  # "#" is a compound boundary
             letters = iter(word)  # keep the writer's own capitals and apostrophes
             same_length = len(best.replace("-", "")) == len(word.replace("-", ""))
             out[word] = "".join(

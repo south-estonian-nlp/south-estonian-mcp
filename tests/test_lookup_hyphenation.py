@@ -70,6 +70,21 @@ class HyphenationTests(unittest.TestCase):
                 self.assertEqual(result["_hyphenation"], {word: expected})
                 self.assertNotIn("_hyphenation", self.tools.analyze_word(word, lang=lang))
 
+    def test_the_best_answer_wins_over_guessed_compounds(self) -> None:
+        words = {"paikkonna": "paik-kon-na", "kokkuleppeliselt": "kok-ku-lep-pe-li-selt", "interneti": "in-ter-ne-ti"}
+        result = self.tools.giella.hyphenate(list(words), lang="vro")
+        if result is None:
+            self.skipTest("hyphenator unavailable")
+        self.assertEqual(result, words)
+
+    def test_known_compounds_break_at_their_seams(self) -> None:
+        words = {"kordamisülesanded": "kor-da-mis-ü-le-san-ded", "keeleoppõprogramm": "kee-le-op-põ-prog-ramm"}
+        for lang in ("vro", "seto", "mulgi"):
+            result = self.tools.giella.hyphenate(list(words), lang=lang)
+            if result is None or "mi-sü" in result["kordamisülesanded"]:
+                self.skipTest("needs the hyphenators from giella-v3.8.1")
+            self.assertEqual(result, words)
+
 
 if __name__ == "__main__":
     unittest.main()
