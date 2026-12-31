@@ -22,11 +22,11 @@ DATA_REPO = os.getenv("VRO_DATA_HF_REPO", "south-estonian-nlp/south-estonian-mcp
 DATA_REVISION = os.getenv("VRO_DATA_REV", "v1.2.0")
 GIELLA_REPO = os.getenv("VRO_GIELLA_HF_REPO", "south-estonian-nlp/south-estonian-giellalt")
 GIELLA_REVISION = os.getenv("VRO_GIELLA_HF_REVISION", "giella-v3.8.1")
-MT_REPO, MT_REVISION = "tartuNLP/m2m100_418M_smugri", "2d844b861f6f87161b4e4d1fbb0dde3ad1064142"
+MT_REPO, MT_REVISION = "south-estonian-nlp/vaike-vanker", "a8a42221ff2ce7122472774f5776f9271061217e"
 SEMANTIC_REPO, SEMANTIC_REVISION = "voyageai/voyage-4-nano", "433ece5e27a1611e9360dd7134ecaaf79fb3681d"
 
 _DATA_FILES = ("south_estonian_public.db", "lewn-public.xml", "LICENSE", "NOTICE", "LICENSE-NC-SA")
-_MT_FILES = ("config.json", "sentencepiece.bpe.model", "special_tokens_map.json", "tokenizer_config.json", "vocab.json")
+_MT_FILES = ("config.json", "generation_config.json", "tokenizer.json", "tokenizer_config.json", "model.safetensors")
 _SEMANTIC_FILES = (
     "1_Pooling/config.json", "LICENSE.txt", "NOTICE.txt", "config.json", "config_sentence_transformers.json",
     "merges.txt", "modeling_qwen3_bidirectional.py", "modules.json", "sentence_bert_config.json", "tokenizer.json",
@@ -106,28 +106,19 @@ def _require(extra: str, *modules: str) -> None:
 
 
 def install_mt(settings: Settings, source: Path | None = None) -> None:
-    """Fetch the TartuNLP model and store its weights in half precision (1.9 GB -> 1 GB)."""
-    _require("local-mt", "torch", "transformers", "sentencepiece", "safetensors")
-    import torch
-    from safetensors.torch import save_file
+    """Fetch Väike Vanker (418M, ~1 GB, CC BY-NC-SA 4.0 noncommercial)."""
+    _require("local-mt", "torch", "transformers", "tokenizers", "safetensors")
 
-    folder = settings.models_dir / "mt_smugri_fp16"
+    folder = settings.models_dir / "vaike_vanker"
     folder.mkdir(parents=True, exist_ok=True)
-    _say(f"Translation model (MIT) -> {folder}")
+    _say(f"Translation model — Väike Vanker (CC BY-NC-SA 4.0, noncommercial) -> {folder}")
     base = f"{HUB}/{MT_REPO}/resolve/{MT_REVISION}"
-    with tempfile.TemporaryDirectory(dir=folder, prefix=".setup-") as name:
-        if source is None:
-            source = Path(name)
-            for file in (*_MT_FILES, "pytorch_model.bin"):
-                _download(f"{base}/{file}", source / file)
-        weights = torch.load(source / "pytorch_model.bin", map_location="cpu", weights_only=True, mmap=True)
-        # These three are copies of model.shared.weight.
-        tied = {"model.encoder.embed_tokens.weight", "model.decoder.embed_tokens.weight", "lm_head.weight"}
-        half = {key: value.half().contiguous() for key, value in weights.items() if key not in tied}
+    if source is not None:
         for file in _MT_FILES:
             shutil.copyfile(source / file, folder / file)
-        save_file(half, str(Path(name) / "model.safetensors"), metadata={"format": "pt"})
-        os.replace(Path(name) / "model.safetensors", folder / "model.safetensors")
+    else:
+        for file in _MT_FILES:
+            _download(f"{base}/{file}", folder / file)
 
 
 def install_semantic(settings: Settings) -> None:
@@ -145,7 +136,7 @@ def main(argv: list[str] | None = None) -> None:
     )
     parser.add_argument("--data", action="store_true", help="dictionaries, corpus and WordNet (0.7 GB download, 2.6 GB on disk)")
     parser.add_argument("--giella", action="store_true", help="morphology and spelling for Võro, Seto and Mulgi (GPL-3.0)")
-    parser.add_argument("--mt", action="store_true", help="offline translation model (1.9 GB download; needs the local-mt extra)")
+    parser.add_argument("--mt", action="store_true", help="offline translation model (Väike Vanker, ~1 GB download; CC BY-NC-SA 4.0 noncommercial; needs the local-mt extra)")
     parser.add_argument("--semantic", action="store_true", help="model for search by meaning (0.7 GB; needs the semantic extra)")
     parser.add_argument(
         "--edition", choices=("open", "research"), default=os.getenv("VRO_DATA_EDITION", "research"),
@@ -170,7 +161,7 @@ def main(argv: list[str] | None = None) -> None:
     steps = (
         (options.data, settings.south_estonian_db, lambda: install_data(settings, options.edition)),
         (options.giella, giella_marker, lambda: install_giella(settings)),
-        (options.mt, settings.models_dir / "mt_smugri_fp16" / "model.safetensors", lambda: install_mt(settings)),
+        (options.mt, settings.models_dir / "vaike_vanker" / "model.safetensors", lambda: install_mt(settings)),
         (options.semantic, settings.models_dir / "voyage_4_nano" / "model.safetensors", lambda: install_semantic(settings)),
     )
     try:

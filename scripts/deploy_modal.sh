@@ -98,7 +98,6 @@ DATA_DIR="$(setting DATA_DIR "$ROOT/data")"
 VRO_DATA_EDITION_VALUE="$(setting VRO_DATA_EDITION "research")"
 VRO_DATA_REV_VALUE="$(setting VRO_DATA_REV "")"
 VRO_GIELLA_HF_REVISION_VALUE="$(setting VRO_GIELLA_HF_REVISION "")"
-VRO_NEUROTOLGE_BASE_URL_VALUE="$(setting VRO_NEUROTOLGE_BASE_URL "")"
 
 if [[ "$LOCAL_SECRET" == "1" ]]; then
   if [[ -z "$MCP_PATH_VALUE" ]]; then
@@ -118,9 +117,6 @@ elif [[ -z "$MCP_PATH_VALUE" || "$NEW_SECRET" == "1" ]]; then
 fi
 
 secret_values=("MCP_PATH=$MCP_PATH_VALUE")
-if [[ -n "$VRO_NEUROTOLGE_BASE_URL_VALUE" ]]; then
-  secret_values+=("VRO_NEUROTOLGE_BASE_URL=$VRO_NEUROTOLGE_BASE_URL_VALUE")
-fi
 "$MODAL_BIN" secret create "$SECRET_NAME" --force "${secret_values[@]}"
 "$MODAL_BIN" volume create "$VOLUME_NAME" || true
 

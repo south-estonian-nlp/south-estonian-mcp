@@ -1,21 +1,24 @@
-"""Offline local TartuNLP M2M100-418M-SMUGRI translator runner (fp16)."""
+"""Offline local Väike Vanker (M2M100 418M) translator runner."""
 from __future__ import annotations
 
 import os
+import re
 import threading
+from collections import Counter
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 
-MAX_INPUT_CHARS = 10_000
-VALID_MT_LANGUAGES = {"vro", "seto", "et", "en", "fi", "ru", "hu", "lv", "no"}
-TARGET_LANGS_FROM_SOUTH_ESTONIAN = {"et", "en", "fi", "ru", "hu", "lv", "no"}
+MAX_TOKENS = 256
+VALID_MT_LANGUAGES = {"vro", "seto", "mulgi", "et", "en", "fi"}
 ALIASES = {
     "voru": "vro",
     "võro": "vro",
     "võru": "vro",
     "vor": "vro",
     "setu": "seto",
+    "mulk": "mulgi",
     "est": "et",
     "estonian": "et",
     "eesti": "et",
@@ -25,20 +28,21 @@ ALIASES = {
     "fin": "fi",
     "finnish": "fi",
     "soome": "fi",
-    "rus": "ru",
-    "russian": "ru",
-    "vene": "ru",
-    "hun": "hu",
-    "hungarian": "hu",
-    "ungari": "hu",
-    "lav": "lv",
-    "latvian": "lv",
-    "läti": "lv",
-    "nor": "no",
-    "nb": "no",
-    "norwegian": "no",
-    "norra": "no",
 }
+_QUOTES = str.maketrans({
+    **dict.fromkeys("“„”«»‟", '"'),
+    **dict.fromkeys("‘‚‛ˀʔ", "'"),
+    **dict.fromkeys("⌈⌉⌊⌋\u00ad\u200b\ufeff", ""),
+})
+_STUCK = re.compile(r"(.{1,12}?)\1{9,}")
+_MARKS = (
+    (re.compile(r"[`ˋ]"), ""),
+    (re.compile(r"\s*\((?:\.|\.\.\.)\)"), ""),
+    (re.compile(r"\s*=\s*"), " "),
+    (re.compile(r"(?<=[^\W\d_])\+(?=[^\W\d_])"), ""),
+    (re.compile(r"(?<=[bdfghjklmnprstvzšž])(['´’])(?=[bdfghjklmnprstvzšž]\1)", re.IGNORECASE), ""),
+)
+_SENT_SPLIT = re.compile(r"(?<=[.!?])\s+(?=[A-ZÕÄÖÜŠŽ\"'(])")
 
 
 def normalize_mt_lang(code: str) -> str:
@@ -47,72 +51,97 @@ def normalize_mt_lang(code: str) -> str:
     if norm not in VALID_MT_LANGUAGES:
         raise ValueError(
             f"Unsupported MT language: {code!r}. "
-            "Supported: vro, seto (source only), et, en, fi, ru, hu, lv, no."
+            "Supported: vro, seto, mulgi, et, en, fi."
         )
     return norm
 
 
-def _split_near_middle(text: str) -> tuple[str, str]:
-    middle = len(text) // 2
-    boundary = text.rfind(" ", 0, middle + 1)
-    if boundary < len(text) // 4:
-        boundary = middle
-    if boundary < 1:
-        raise RuntimeError("Translation did not finish cleanly even after splitting.")
-    return text[:boundary], text[boundary:]
+def _sent_tokenize(text: str) -> list[str]:
+    parts = [p.strip() for p in _SENT_SPLIT.split(text.strip()) if p.strip()]
+    return parts or ([text.strip()] if text.strip() else [])
 
 
-def _input_chunks(text: str, max_chars: int = MAX_INPUT_CHARS) -> list[str]:
-    if len(text) <= max_chars:
-        return [text] if text else []
-    chunks: list[str] = []
-    remaining = text
-    while len(remaining) > max_chars:
-        boundary = remaining.rfind(" ", 0, max_chars + 1)
-        if boundary < max_chars * 3 // 4:
-            boundary = max_chars
-        chunks.append(remaining[:boundary])
-        remaining = remaining[boundary:].lstrip()
-    if remaining:
-        chunks.append(remaining)
-    return chunks
+def _frame(piece: str) -> tuple[str, bool, bool]:
+    if len(piece.split()) < 3:
+        return piece, False, False
+    capital, stop = piece[0].islower(), piece[-1].isalnum()
+    return (piece[0].upper() + piece[1:] if capital else piece) + "." * stop, capital, stop
 
 
-def _natural_eos(tokens: list[int], eos_token_id: int, pad_token_id: int) -> bool:
-    for index, token in enumerate(tokens[1:], 1):
-        if token == eos_token_id:
-            return all(value == pad_token_id for value in tokens[index + 1 :])
-    return False
+def _unframe(text: str, capital: bool, stop: bool) -> str:
+    if stop and text.endswith(".") and not text.endswith(".."):
+        text = text[:-1].rstrip()
+    return text[0].lower() + text[1:] if capital and text and not text[1:2].isupper() else text
 
 
-class SmugriMTRunner:
-    """Thread-safe lazy offline loader for models/mt_smugri_fp16."""
+def _plain(output: str, text: str) -> str:
+    for mark, plain in _MARKS:
+        if not mark.search(text):
+            output = mark.sub(plain, output)
+    return " ".join(output.split())
 
-    def __init__(self, model_dir: str | Path, *, device: str = "auto") -> None:
+
+def _repeats(output: str, text: str) -> bool:
+    def most(value: str) -> int:
+        words = value.split()
+        return max(Counter(tuple(words[i:i + 6]) for i in range(len(words) - 5)).values(), default=0)
+    return most(output) > max(3, most(text) + 1) or bool(_STUCK.search(output) and not _STUCK.search(text))
+
+
+def _pack(text: str, limit: int, count: Callable[[str], int]) -> list[str]:
+    pieces: list[str] = []
+    for sentence in _sent_tokenize(text):
+        parts = [sentence]
+        while count(parts[-1]) > limit:
+            words = parts[-1].split()
+            if len(words) == 1:
+                half = len(words[0]) // 2
+                parts[-1:] = [words[0][:half], words[0][half:]]
+                if count(parts[-2]) > limit:
+                    raise ValueError("The text has a word that is too long to translate.")
+                continue
+            low, high = 1, len(words)
+            while high - low > 1:
+                middle = (low + high) // 2
+                low, high = (middle, high) if count(" ".join(words[:middle])) <= limit else (low, middle)
+            parts[-1:] = [" ".join(words[:low]), " ".join(words[low:])]
+        for part in parts:
+            if pieces and count(f"{pieces[-1]} {part}") <= limit:
+                pieces[-1] += f" {part}"
+            else:
+                pieces.append(part)
+    return pieces
+
+
+class VaikeVankerMTRunner:
+    """Thread-safe lazy offline loader for models/vaike_vanker."""
+
+    def __init__(self, model_dir: str | Path, *, device: str = "auto",
+                 max_tokens: int = MAX_TOKENS, batch_size: int = 8) -> None:
         self.model_dir = Path(model_dir)
         self.requested_device = device
+        self.max_tokens = max_tokens
+        self.batch_size = batch_size
         self._lock = threading.Lock()
-        self._model = None
-        self._tokenizer = None
-        self._device = None
-        self._torch = None
+        self._net: tuple[Any, Any, Any, dict[str, int], str] | None = None
 
-    def _ensure_loaded(self) -> None:
-        if self._model is not None:
-            return
+    def _ensure_loaded(self) -> tuple[Any, Any, Any, dict[str, int], str]:
+        if self._net is not None:
+            return self._net
         with self._lock:
-            if self._model is not None:
-                return
-            if not (self.model_dir / "model.safetensors").exists():
+            if self._net is not None:
+                return self._net
+            if not (self.model_dir / "model.safetensors").exists() or not (self.model_dir / "tokenizer.json").exists():
                 raise FileNotFoundError(
-                    f"Local SMUGRI fp16 model not found at {self.model_dir}. "
+                    f"Local Väike Vanker model not found at {self.model_dir}. "
                     "Run `south-estonian-mcp setup --mt` first."
                 )
             os.environ.setdefault("HF_HUB_OFFLINE", "1")
             os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
 
             import torch
-            from transformers import M2M100ForConditionalGeneration, M2M100Tokenizer
+            from tokenizers import Tokenizer
+            from transformers import M2M100ForConditionalGeneration
 
             device = self.requested_device
             if device == "auto":
@@ -122,104 +151,106 @@ class SmugriMTRunner:
                     else ("cuda" if torch.cuda.is_available() else "cpu")
                 )
 
-            tok = M2M100Tokenizer.from_pretrained(str(self.model_dir), local_files_only=True)
-            # The model was trained with the four added languages after M2M100's
-            # eight reserved ids, but newer Transformers versions number them
-            # directly after the built-in languages. Use the trained ids.
-            base = len(tok.encoder) + 100 + tok.num_madeup_words
-            for offset, lang in enumerate(("liv", "sma", "sme", "vro")):
-                token, token_id = f"__{lang}__", base + offset
-                tok.lang_code_to_token[lang] = token
-                tok.lang_code_to_id[lang] = token_id
-                tok.lang_token_to_id[token] = token_id
-                tok.id_to_lang_token[token_id] = token
+            tokenizer = Tokenizer.from_file(str(self.model_dir / "tokenizer.json"))
+            tokenizer.no_padding()
+            tokenizer.no_truncation()
 
-            dtype = torch.float16 if device != "cpu" else torch.float32
+            langs = {lang: tokenizer.token_to_id(f"__{lang}__") for lang in VALID_MT_LANGUAGES}
+            if any(tid is None for tid in langs.values()):
+                raise RuntimeError(f"Tokenizer at {self.model_dir} is missing required language tokens.")
+
+            dtype = torch.float32 if device == "cpu" else torch.float16
             model = M2M100ForConditionalGeneration.from_pretrained(
                 str(self.model_dir), local_files_only=True, dtype=dtype
             ).to(device)
             model.eval()
 
-            self._torch = torch
-            self._tokenizer = tok
-            self._model = model
-            self._device = device
+            self._net = (torch, tokenizer, model, {k: int(v) for k, v in langs.items()}, device)
+            return self._net
 
-    def _generate_batch(self, texts: list[str], src_token_lang: str, tgt_lang: str) -> tuple[list[list[int]], list[str]]:
-        self._tokenizer.src_lang = src_token_lang
-        encoded = self._tokenizer(
-            texts, padding=True, return_tensors="pt", truncation=False, verbose=False
-        )
-        encoded = {k: v.to(self._device) for k, v in encoded.items()}
-        forced_bos = self._tokenizer.get_lang_id(tgt_lang)
-        with self._torch.inference_mode():
-            out = self._model.generate(
-                **encoded,
-                forced_bos_token_id=forced_bos,
-                num_beams=5,
-                do_sample=False,
-                max_new_tokens=max(256, encoded["input_ids"].shape[1] * 2 + 64),
-                forced_eos_token_id=None,
+    def _ids(self, tokenizer: Any, text: str) -> list[int]:
+        return tokenizer.encode(text, add_special_tokens=False).ids
+
+    def _generate(self, pieces: list[str], source: str, target: str) -> list[tuple[str, bool]]:
+        torch, tokenizer, model, langs, device = self._ensure_loaded()
+        end, pad, special = 2, 1, {0, 1, 2, *langs.values()}
+        ids = [self._ids(tokenizer, piece) for piece in pieces]
+        found: list[tuple[str, bool]] = [("", True)] * len(pieces)
+        order = sorted(range(len(ids)), key=lambda i: -len(ids[i]))
+        for at in range(0, len(order), self.batch_size):
+            batch = order[at:at + self.batch_size]
+            width = len(ids[batch[0]]) + 2
+            x = torch.tensor(
+                [[langs[source], *ids[i], end] + [pad] * (width - len(ids[i]) - 2) for i in batch],
+                device=device,
             )
-        decoded = self._tokenizer.batch_decode(out, skip_special_tokens=True)
-        return out.tolist(), decoded
+            with torch.inference_mode():
+                rows = model.generate(
+                    input_ids=x,
+                    attention_mask=x.ne(pad).long(),
+                    num_beams=1,
+                    do_sample=False,
+                    forced_bos_token_id=langs[target],
+                    max_new_tokens=width * 3 // 2 + 40,
+                ).tolist()
+            for i, row in zip(batch, rows):
+                text = tokenizer.decode([t for t in row if t not in special], skip_special_tokens=False)
+                text = text.replace(" \u0301", "´")
+                text = " ".join(text.replace("<unk>", " ").split())
+                found[i] = text, not text or end not in row[2:] or _repeats(text, pieces[i])
+        return found
 
-    def _finish_chunks(self, chunks: list[str], src_token_lang: str, tgt_lang: str) -> list[str]:
-        token_rows, decoded = self._generate_batch(chunks, src_token_lang, tgt_lang)
-        eos_id = self._tokenizer.eos_token_id
-        pad_id = self._tokenizer.pad_token_id
-        results: list[str] = []
-        for source, tokens, text in zip(chunks, token_rows, decoded):
-            if not _natural_eos(tokens, eos_id, pad_id):
-                left, right = _split_near_middle(source)
-                results.append(" ".join(self._finish_chunks([left, right], src_token_lang, tgt_lang)))
-            else:
-                results.append(text.strip())
-        return results
+    def _translate_pieces(self, pieces: list[str], source: str, target: str, depth: int = 0) -> list[str]:
+        out: list[str] = []
+        for piece, (text, bad) in zip(pieces, self._generate(pieces, source, target)):
+            sentences = _sent_tokenize(piece) if bad and depth < 4 else []
+            if len(sentences) > 1:
+                half = len(sentences) // 2
+                text = " ".join(self._translate_pieces(
+                    [" ".join(sentences[:half]), " ".join(sentences[half:])],
+                    source, target, depth + 1,
+                ))
+            out.append(text)
+        return out
 
     def translate(self, text: str, source_lang: str, target_lang: str) -> dict[str, Any]:
         src = normalize_mt_lang(source_lang)
         tgt = normalize_mt_lang(target_lang)
-
-        if tgt == "seto":
-            raise ValueError(
-                "Local SMUGRI model cannot translate INTO Seto (seto target is disallowed). "
-                "Supported directions: vro <-> et/en/fi/ru/hu/lv/no, and seto -> et/en/fi/ru/hu/lv/no."
-            )
         if src == tgt:
             raise ValueError(f"Source and target language must differ (got {src!r}).")
-        if src not in {"vro", "seto"} and tgt != "vro":
-            raise ValueError(
-                f"Unsupported pair {src} -> {tgt}. "
-                "Supported directions: vro <-> et/en/fi/ru/hu/lv/no and seto -> et/en/fi/ru/hu/lv/no."
-            )
-        if src in {"vro", "seto"} and tgt not in TARGET_LANGS_FROM_SOUTH_ESTONIAN:
-            raise ValueError(
-                f"Unsupported pair {src} -> {tgt}. "
-                f"Supported targets from {src}: {', '.join(sorted(TARGET_LANGS_FROM_SOUTH_ESTONIAN))}."
-            )
-
-        effective_src = "vro" if src == "seto" else src
-        self._ensure_loaded()
 
         stripped = text.strip()
         if not stripped:
             return {
                 "source_lang": src,
                 "target_lang": tgt,
-                "mt_model_source_lang": effective_src,
-                "model": "tartuNLP/m2m100_418M_smugri (fp16)",
+                "model": "south-estonian-nlp/vaike-vanker",
+                "backend": "local_vaike_vanker",
                 "translated_text": "",
             }
 
-        chunks = _input_chunks(stripped)
+        _, tokenizer, _, _, _ = self._ensure_loaded()
+        cleaned = re.sub(r"\[(?:---|\.\.\.)\]", " ", stripped).translate(_QUOTES)
+        lines = [" ".join(line.split()) for line in cleaned.splitlines()]
+        packed = [_pack(line, self.max_tokens, lambda s: len(self._ids(tokenizer, s))) if line else [] for line in lines]
+        pieces = [piece for line in packed for piece in line]
+
         with self._lock:
-            translated_chunks = self._finish_chunks(chunks, effective_src, tgt)
+            if tgt in ("et", "en", "fi"):
+                done = iter(self._translate_pieces(pieces, src, tgt))
+            else:
+                frames = [_frame(piece) for piece in pieces]
+                found = self._translate_pieces([piece for piece, _, _ in frames], src, tgt)
+                done = iter([
+                    _plain(_unframe(out, capital, stop), piece)
+                    for out, (_, capital, stop), piece in zip(found, frames, pieces)
+                ])
+        translated = "\n".join(" ".join(next(done) for _ in line) for line in packed).strip("\n")
 
         return {
             "source_lang": src,
             "target_lang": tgt,
-            "mt_model_source_lang": effective_src,
-            "model": "tartuNLP/m2m100_418M_smugri (fp16)",
-            "translated_text": " ".join(translated_chunks),
+            "model": "south-estonian-nlp/vaike-vanker",
+            "backend": "local_vaike_vanker",
+            "translated_text": translated,
         }

@@ -441,90 +441,46 @@ class SmokeTests(unittest.TestCase):
             self.assertEqual(_mcp_path_from_env(), "/secret/mcp")
 
     def test_translate_rejects_unsupported_pair_locally(self) -> None:
-        result = self.tools.translate_mt("Tere", source_lang="deu", target_lang="vro")
-        self.assertEqual(result["error"], "unsupported_translation_pair")
-        self.assertNotIn("ger", result["supported_to_vro"])
+        for src, tgt in (("deu", "vro"), ("vro", "ru"), ("et", "tartu"), ("lutsi", "et"), ("vro", "vro")):
+            result = self.tools.translate_mt("Tere", source_lang=src, target_lang=tgt)
+            self.assertEqual(result["error"], "unsupported_direction", msg=f"{src}->{tgt}")
 
-    def test_translate_accepts_two_letter_language_aliases(self) -> None:
-        class FakeResponse:
-            def __enter__(self) -> "FakeResponse":
-                return self
+    def test_translate_accepts_aliases_and_all_six_languages_offline(self) -> None:
+        calls: list[tuple[str, str, str]] = []
 
-            def __exit__(self, *_args: object) -> None:
-                return None
-
-            def read(self) -> bytes:
-                return b'{"translation":"Tere"}'
-
-        captured: dict[str, str] = {}
-
-        def fake_urlopen(request: object, timeout: float) -> FakeResponse:
-            captured["body"] = request.data.decode("utf-8")  # type: ignore[attr-defined]
-            captured["timeout"] = str(timeout)
-            return FakeResponse()
-
-        with patch("urllib.request.urlopen", fake_urlopen):
-            result = self.tools.translate_mt("Hello", source_lang="en", target_lang="vro")
-        self.assertEqual(result["translated_text"], "Tere")
-        self.assertEqual(result["backend"], "neurotolge_api")
-        payload = json.loads(captured["body"])
-        self.assertEqual(payload["src"], "eng")
-        self.assertEqual(payload["tgt"], "vro")
-
-    def test_translate_uses_configured_neurotolge_base_url(self) -> None:
-        class FakeResponse:
-            def __enter__(self) -> "FakeResponse":
-                return self
-
-            def __exit__(self, *_args: object) -> None:
-                return None
-
-            def read(self) -> bytes:
-                return b'{"translation":"Tere"}'
-
-        captured: dict[str, str] = {}
-
-        def fake_urlopen(request: object, timeout: float) -> FakeResponse:
-            captured["url"] = request.full_url  # type: ignore[attr-defined]
-            captured["body"] = request.data.decode("utf-8")  # type: ignore[attr-defined]
-            return FakeResponse()
-
-        settings = replace(
-            load_settings(),
-            neurotolge_base_url="http://127.0.0.1:8765/translation/v2",
-        )
-        tools = VroTools(settings)
-        with patch("urllib.request.urlopen", fake_urlopen):
-            result = tools.translate_mt("Hello", source_lang="eng", target_lang="vro")
-
-        self.assertEqual(result["translated_text"], "Tere")
-        self.assertEqual(result["backend"], "neurotolge_api")
-        self.assertEqual(captured["url"], "http://127.0.0.1:8765/translation/v2")
-        payload = json.loads(captured["body"])
-        self.assertEqual(payload["src"], "eng")
-        self.assertEqual(payload["tgt"], "vro")
-
-    def test_translate_mt_auto_falls_back_to_local_on_api_error(self) -> None:
         class FakeMT:
             def translate(self, text: str, source_lang: str, target_lang: str) -> dict[str, object]:
+                calls.append((text, source_lang, target_lang))
                 return {
                     "source_lang": source_lang,
                     "target_lang": target_lang,
-                    "translated_text": "Täämbä",
+                    "model": "south-estonian-nlp/vaike-vanker",
+                    "backend": "local_vaike_vanker",
+                    "translated_text": "Tere",
                 }
 
-        tools = VroTools(
-            replace(
-                load_settings(),
-                neurotolge_base_url="http://127.0.0.1:1/unreachable",
-            )
-        )
+        tools = VroTools(load_settings())
         tools._mt_runner = FakeMT()
+        for src_in, tgt_in, src_exp, tgt_exp in (
+            ("eng", "vro", "en", "vro"),
+            ("est", "setu", "et", "seto"),
+            ("en", "mulgi", "en", "mulgi"),
+            ("fin", "vro", "fi", "vro"),
+            ("seto", "mulgi", "seto", "mulgi"),
+        ):
+            result = tools.translate_mt("Hello", source_lang=src_in, target_lang=tgt_in)
+            self.assertEqual(result["translated_text"], "Tere")
+            self.assertEqual(result["backend"], "local_vaike_vanker")
+            self.assertEqual(result["model"], "south-estonian-nlp/vaike-vanker")
+            self.assertEqual(result["source_lang"], src_exp)
+            self.assertEqual(result["target_lang"], tgt_exp)
+        self.assertEqual(len(calls), 5)
+
+    def test_translate_reports_missing_local_model_cleanly(self) -> None:
+        tools = VroTools(replace(load_settings(), models_dir=Path("/tmp/no-such-models-dir")))
         result = tools.translate_mt("Täna", source_lang="et", target_lang="vro")
-        self.assertEqual(result["translated_text"], "Täämbä")
-        self.assertEqual(result["backend"], "local_smugri_fp16")
-        self.assertEqual(result["fallback_from"], "neurotolge_api")
-        self.assertTrue(result["fallback_used"])
+        self.assertFalse(result["available"])
+        self.assertEqual(result["error"], "mt_model_unavailable")
 
     def test_missing_south_estonian_db_is_structured_for_lookup(self) -> None:
         tools = VroTools(replace(load_settings(), south_estonian_db=Path("/tmp/no-such-se.db")))

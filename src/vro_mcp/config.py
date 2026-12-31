@@ -41,7 +41,6 @@ class Settings:
     models_dir: Path
     resources_dir: Path
     rules_dir: Path
-    neurotolge_base_url: str
     analyzer_cmd: str
     generator_cmd: str
     speller_cmd: str
@@ -57,10 +56,6 @@ def load_settings() -> Settings:
         models_dir=_path_from_env("VRO_MODELS_DIR", REPO_ROOT / "models" if (REPO_ROOT / "models").is_dir() else data_dir / "models"),
         resources_dir=_path_from_env("VRO_RESOURCES_DIR", _default_resources_dir()),
         rules_dir=_path_from_env("VRO_RULES_DIR", PACKAGE_ROOT / "rules"),
-        neurotolge_base_url=_str_from_env(
-            "VRO_NEUROTOLGE_BASE_URL",
-            "https://api.tartunlp.ai/translation/v2",
-        ),
         analyzer_cmd=_str_from_env("VRO_ANALYZER_CMD", ""),
         generator_cmd=_str_from_env("VRO_GENERATOR_CMD", ""),
         speller_cmd=_str_from_env("VRO_SPELLER_CMD", ""),

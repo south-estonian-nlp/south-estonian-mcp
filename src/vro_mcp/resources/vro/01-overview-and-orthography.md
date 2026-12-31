@@ -3,7 +3,7 @@
 ## Identity & Family Position
 - **Language code:** `vro` (Võro; Võrokiil)
 - **Subgrouping:** Core Eastern South Estonian (`vro` and `seto` share close historical unity; Võro is the largest South Estonian variety with an active literary standard curated by the Võro Institute).
-- **MCP Support:** Full dictionary (`synaq`, `smugri4_vasted_n`, `eki_ems_dictionary`, `eki_vms_dictionary`, `minecraft_vro`), monolingual & parallel corpus search, GiellaLT morphology/speller/grammar tools, offline NMT (`vro <-> et/en`), TartuNLP Neurotõlge, and offline language identification (`vro`).
+- **MCP Support:** Full dictionary (`synaq`, `smugri4_vasted_n`, `eki_ems_dictionary`, `eki_vms_dictionary`, `minecraft_vro`), monolingual & parallel corpus search, GiellaLT morphology/speller/grammar tools, offline NMT (Väike Vanker, all directions among `vro`, `seto`, `mulgi`, `et`, `en`, `fi`), and offline language identification (`vro`).
 
 ## Writing System & Key Graphemes
 1. **Glottal stop `q`:** Written word-finally as `q` (or apostrophe `'` / `’` in older/practical/Seto-influenced texts). It marks critical grammatical distinctions:

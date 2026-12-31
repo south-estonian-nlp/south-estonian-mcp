@@ -38,7 +38,7 @@
 
 Frontier models already write surprisingly good Võro and decent Mulgi. What is harder is knowing when to trust a particular word, form or sentence, especially if you don't speak the language yourself. This server gives your assistant sources to check against: dictionaries and grammar guides for **Võro, Seto, Mulgi, Tartu, Leivu, Lutsi and Kraasna**, plus real corpus sentences and morphology tools for Võro, Seto and Mulgi.
 
-**South Estonian MCP** connects **Claude Code, Claude Desktop, Codex CLI, Cursor, ChatGPT**, and any other [Model Context Protocol](https://modelcontextprotocol.io) client to a local set of language tools (no API keys or GPU required). After setup everything runs on your computer, except `translate_mt`, which sends Võro translations to TartuNLP by default. To keep the text on your computer, install the offline translation model and ask for `backend="local"`.
+**South Estonian MCP** connects **Claude Code, Claude Desktop, Codex CLI, Cursor, ChatGPT**, and any other [Model Context Protocol](https://modelcontextprotocol.io) client to a local set of language tools (no API keys or GPU required). After setup, everything runs locally on your computer.
 
 <div align="center">
 
@@ -96,8 +96,7 @@ What comes from where:
 | Better spelling suggestions | optional system package `hfst-ospell` (in the Docker image) |
 | Grammar rules (Võro, Seto, Mulgi) | inside the pip package; they need the files from `setup --giella` |
 | Native Divvun checker in `grammar_check` | optional program `divvun-checker` (in the Docker image for Intel/AMD); `setup --giella` then fetches its rule files for Võro, Seto and Mulgi (190 MB). Without it, `grammar_check` uses the built-in rules |
-| Online translation (Neurotõlge) | nothing to install; sends the text to TartuNLP (the default for Võro) |
-| Offline translation | `pip install 'south-estonian-mcp[local-mt]'`, then `setup --mt`; used for Seto, with `backend="local"`, or when the online service fails |
+| Offline translation (Väike Vanker) | `pip install 'south-estonian-mcp[local-mt]'`, then `setup --mt`; offline MT across `vro`, `seto`, `mulgi`, `et`, `en`, and `fi` in all directions |
 | Search by meaning | `pip install 'south-estonian-mcp[semantic]'`, then `setup --semantic` |
 
 ### Docker
@@ -157,7 +156,7 @@ Tools answer with compact JSON. Long answers are shortened to about 20,000 chara
 | **Corpus &amp; Parallel** | `search_corpus`, `get_word_usage_examples`, `find_word_combinations`, `search_parallel_examples`, `word_exists_in_bag` | Attested real-world usage snippets with source attribution, human-translated bilingual pairs, and word frequency checks across all 7 varieties. |
 | **Purity &amp; Proofing** | `lint_text`, `check_purity`, `find_unknown_words`, `find_unrecognized_words`, `count_text` | Find Standard Estonian words by combining ending rules, the GiellaLT analyser, Estonian vocabulary and language identification; grammar rules, OOV scanning, and corpus attestation checks. |
 | **Morphology *(GiellaLT)*** | `analyze_word`, `generate_forms`, `convert_estonian_forms`, `generate_paradigm`, `suggest_correction`, `spellcheck`, `grammar_check` | Finite-state morphological analysis, Estonian-to-South-Estonian form conversion (via optional Vabamorf), full inflectional paradigms, hyphenation, ranked spelling suggestions, and a sentence-level check with native Divvun `.zcheck` checkers (27 mostly experimental grammar rules) for Võro, Seto, and Mulgi. |
-| **Translation &amp; ID** | `translate_mt`, `classify_language` | Machine translation via TartuNLP Neurotõlge (or optional local offline MT) and variety classification across South Estonian languages. |
+| **Translation &amp; ID** | `translate_mt`, `classify_language` | Offline machine translation via Väike Vanker (`vro`, `seto`, `mulgi`, `et`, `en`, `fi` in all directions) and variety classification across South Estonian languages. |
 | **References &amp; Health** | `get_grammar_resource`, `get_language_stats`, `check_setup` | Load curated Markdown grammar/orthography guides, inspect database statistics per language, and verify installed optional backends. |
 
 <details>

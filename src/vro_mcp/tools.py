@@ -23,7 +23,6 @@ from .estonian_leakage import (
 )
 from .grammar_rules import PROVEN, REASONS
 from .giella import GIELLA_CAPABILITIES, GiellaAdapter, normalize_giella_lang
-from .neurotolge import NeurotolgeClient
 from .south_estonian_wordnet import SouthEstonianWordNet
 from .tokenization import tokenize
 
@@ -273,7 +272,6 @@ class VroTools:
             settings.grammar_cmd,
             giella_share_dir=settings.giella_share_dir,
         )
-        self.neurotolge = NeurotolgeClient(settings.neurotolge_base_url)
         self.wordnet = SouthEstonianWordNet(settings.wordnet_xml)
         self.estonian_leakage = EstonianLeakageLinter()
         self._word_background = combinations.Background()
@@ -335,9 +333,9 @@ class VroTools:
             with self._get_lock():
                 runner = getattr(self, "_mt_runner", None)
                 if runner is None:
-                    from .runners.local_mt import SmugriMTRunner
+                    from .runners.local_mt import VaikeVankerMTRunner
 
-                    runner = SmugriMTRunner(self.settings.models_dir / "mt_smugri_fp16")
+                    runner = VaikeVankerMTRunner(self.settings.models_dir / "vaike_vanker")
                     self._mt_runner = runner
         return runner
 
@@ -855,77 +853,23 @@ class VroTools:
         text: str,
         source_lang: str = "vro",
         target_lang: str = "et",
-        backend: str = "auto",
     ) -> dict[str, Any]:
         cleaned = (text or "").strip()
         if not cleaned:
             return {"error": "missing_parameter", "detail": "Provide non-empty `text`."}
-        mode = (backend or "auto").strip().lower()
-        if mode not in {"auto", "api", "local"}:
-            return {
-                "error": "invalid_parameter",
-                "detail": "backend must be 'auto', 'api', or 'local'.",
-            }
 
-        src_norm = (source_lang or "vro").strip().lower()
-        tgt_norm = (target_lang or "et").strip().lower()
-        if tgt_norm in {"seto", "setu"}:
-            return {
-                "error": "unsupported_direction",
-                "detail": (
-                    "Neural MT cannot translate INTO Seto (seto target is disallowed). "
-                    "Supported directions: vro <-> et/en/fi/ru/hu/lv/no, and seto -> et/en/fi/ru/hu/lv/no."
-                ),
-            }
-
-        is_seto_source = src_norm in {"seto", "setu"}
-
-        def _run_local() -> dict[str, Any]:
-            res = self._get_mt().translate(cleaned, source_lang=source_lang, target_lang=target_lang)
-            res["backend"] = "local_smugri_fp16"
-            return res
-
-        def _run_api() -> dict[str, Any]:
-            api_res = self.neurotolge.translate(cleaned, source_lang=source_lang, target_lang=target_lang)
-            if "error" in api_res:
-                return api_res
-            return {
-                "source_lang": source_lang,
-                "target_lang": target_lang,
-                "backend": "neurotolge_api",
-                "translated_text": api_res.get("text") or "",
-            }
-
-        if mode == "local" or is_seto_source:
-            if mode == "api" and is_seto_source:
-                return {
-                    "error": "unsupported_direction",
-                    "detail": "Neurotõlge API does not support 'seto' source directly; use backend='auto' or 'local'.",
-                }
-            try:
-                return _run_local()
-            except ValueError as exc:
-                return {"error": "unsupported_direction", "detail": str(exc)}
-            except (FileNotFoundError, ImportError) as exc:
-                return {"available": False, "error": "mt_model_unavailable", "detail": str(exc)}
-
-        api_res = _run_api()
-        if "error" not in api_res or mode == "api":
-            return api_res
-
-        if api_res.get("error") == "unsupported_translation_pair":
-            return api_res
+        from .runners.local_mt import normalize_mt_lang
 
         try:
-            local_res = _run_local()
-            local_res["fallback_from"] = "neurotolge_api"
-            local_res["fallback_used"] = True
-            local_res["api_error"] = api_res.get("error")
-            return local_res
+            src = normalize_mt_lang(source_lang)
+            tgt = normalize_mt_lang(target_lang)
+            if src == tgt:
+                raise ValueError(f"Source and target language must differ (got {src!r}).")
+            return self._get_mt().translate(cleaned, source_lang=src, target_lang=tgt)
         except ValueError as exc:
             return {"error": "unsupported_direction", "detail": str(exc)}
-        except (FileNotFoundError, ImportError):
-            return api_res
+        except (FileNotFoundError, ImportError) as exc:
+            return {"available": False, "error": "mt_model_unavailable", "detail": str(exc)}
 
     def _available_topics_for_lang(self, canon_lang: str) -> list[str]:
         lang_dir = self.settings.resources_dir / canon_lang
@@ -1571,10 +1515,10 @@ class VroTools:
                 self.settings.models_dir / "voyage_4_nano",
                 ("config.json", "model.safetensors"),
             ),
-            "mt_smugri_fp16": self._dir_availability(
-                "mt_smugri_fp16",
-                self.settings.models_dir / "mt_smugri_fp16",
-                ("config.json", "model.safetensors"),
+            "vaike_vanker": self._dir_availability(
+                "vaike_vanker",
+                self.settings.models_dir / "vaike_vanker",
+                ("config.json", "tokenizer.json", "model.safetensors"),
             ),
         }
         resources_ok = all(

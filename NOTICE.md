@@ -34,6 +34,6 @@ package. [GiellaLT](https://giellalt.github.io/)
 Voyage-4-Nano is available directly from Voyage AI under Apache-2.0.
 [Model card and license](https://huggingface.co/voyageai/voyage-4-nano)
 
-The offline translation model `tartuNLP/m2m100_418M_smugri` is downloaded from
-TartuNLP under the MIT license.
-[Model card and license](https://huggingface.co/tartuNLP/m2m100_418M_smugri)
+The offline translation model `south-estonian-nlp/vaike-vanker` is downloaded
+from Hugging Face under CC BY-NC-SA 4.0 (noncommercial).
+[Model card and license](https://huggingface.co/south-estonian-nlp/vaike-vanker)

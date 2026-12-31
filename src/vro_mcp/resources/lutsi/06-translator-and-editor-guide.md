@@ -17,4 +17,4 @@ Lutsi is a historical heritage language island (`lutsi`) documented across both 
 3. Cross-reference related South Estonian forms via `find_cognates(word, lang="lutsi")` across Seto, Võro, Leivu, and Kraasna.
 4. Search folklore/corpus parallels: `search_parallel_examples(query, lang="lutsi", mode="hybrid")` and `search_corpus(query, lang="lutsi", mode="hybrid")`.
 5. Validate draft purity: `check_purity(text=draft, lang="lutsi")` (which preserves both UPA/practical spellings and glottal markers while catching modern Estonian `-nud`, `-tud`, `-vad`, `pole`, `-sse`, `-ks`).
-6. No offline MT exists for Lutsi (`translate_mt` supports only `vro`/`seto`); always synthesize translations with LLM reasoning anchored on attested `lutsi_org_paradigms` and `folklore_kallas_80` evidence.
+6. No offline MT exists for Lutsi (`translate_mt` supports only `vro`, `seto`, `mulgi`, `et`, `en`, and `fi`); always synthesize translations with LLM reasoning anchored on attested `lutsi_org_paradigms` and `folklore_kallas_80` evidence.

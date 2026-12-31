@@ -34,7 +34,6 @@ GrammarTopic = Literal[
     "inflection-tables",
     "paradigms",
 ]
-MTBackend = Literal["auto", "api", "local"]
 ClassifierMode = Literal["auto", "standalone", "context"]
 
 
@@ -687,26 +686,21 @@ def create_server(allowed_hosts: list[str] | None = None) -> Any:
         """
         return tools.check_purity(text, lang=lang, detail=detail, limit=limit)
 
-    @_tool(network=True)
+    @_tool()
     def translate_mt(
         text: str,
         source_lang: str = "vro",
         target_lang: str = "et",
-        backend: MTBackend = "auto",
     ) -> dict[str, Any]:
         """
-        Machine translation for Võro and Seto. Supports bidirectional
-        `vro` <-> `et`/`en`/`fi`/`ru`/`hu`/`lv`/`no` and `seto` -> those
-        targets (via `vro` transfer; translating INTO `seto` is disallowed).
-        `backend="auto"` uses TartuNLP/Neurotõlge API for `vro` with automatic
-        fallback to offline Smugri NMT (`mt_smugri_fp16`), or offline directly
-        for `seto` source.
+        Offline machine translation using Väike Vanker (`south-estonian-nlp/vaike-vanker`,
+        418M). Supports all directions between Võro (`vro`), Seto (`seto`), Mulgi
+        (`mulgi`), Estonian (`et`), English (`en`), and Finnish (`fi`).
         """
         return tools.translate_mt(
             text,
             source_lang=source_lang,
             target_lang=target_lang,
-            backend=backend,
         )
 
     @_tool()
