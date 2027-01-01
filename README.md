@@ -99,7 +99,7 @@ What comes from where:
 | Offline translation (Väike Vanker) | `pip install 'south-estonian-mcp[local-mt]'`, then `setup --mt`; offline MT across `vro`, `seto`, `mulgi`, `et`, `en`, and `fi` in all directions |
 | Search by meaning | `pip install 'south-estonian-mcp[semantic]'`, then `setup --semantic` |
 
-When you upgrade from server 0.3.0 or older, run `south-estonian-mcp setup --data --semantic --force` once. Search by meaning needs data `v1.3.0` and the new model together.
+When you upgrade from server 0.3.0 or older, run `south-estonian-mcp setup --data --semantic --force` once. Search by meaning needs data `v1.3.0` and the new model together. If you use offline translation, reinstall the `local-mt` extra and run `south-estonian-mcp setup --mt` to get the faster CPU version.
 
 ### Docker
 
@@ -199,7 +199,7 @@ Two `v1.3.0` dataset editions are hosted on Hugging Face ([`south-estonian-nlp/s
 
 | Component | Edition / Tag | Scope &amp; Terms | Notes |
 | :--- | :---: | :---: | :--- |
-| **Project Code** | `v0.3.0` | **MIT** | Python server, scripts, docs, tests, Modal app ([LICENSE](https://github.com/south-estonian-nlp/south-estonian-mcp/blob/main/LICENSE)) |
+| **Project Code** | `v0.4.0` | **MIT** | Python server, scripts, docs, tests, Modal app ([LICENSE](https://github.com/south-estonian-nlp/south-estonian-mcp/blob/main/LICENSE)) |
 | **Language Identification Model** | in the package | **Apache-2.0** | Weights of [south-estonian-langid](https://huggingface.co/south-estonian-nlp/south-estonian-langid) |
 | **Open Dataset** | `v1.3.0` / `open` | **Noncommercial** *(open licences incl. CC BY-NC-SA 4.0)* | 87,199 dict entries, 377,601 sentences, 77,460 human parallel pairs, `south-estonian-embeddings` v3 vectors. No scraped website text. Install: `south-estonian-mcp setup --edition open` |
 | **Research Dataset** *(default)* | `v1.3.0` / `research` | **Noncommercial research only** | The open dataset plus 24 captured website sources whose reuse terms are unknown: 87,199 dict entries, 385,356 sentences, 78,301 human parallel pairs, `south-estonian-embeddings` v3 vectors |
