@@ -76,12 +76,12 @@ class PublicBuildTests(unittest.TestCase):
             self.assertEqual(build._cached_predictions(cache, {"u":"seto","v":"seto"}, ["vro","seto"]),
                              {"u":("vro",912)})
 
-    def test_missing_texts_are_embedded_with_large(self):
+    def test_missing_texts_are_embedded_with_v3(self):
         import tempfile
         from types import SimpleNamespace
         from unittest.mock import Mock
-        large = Mock()
-        large.encode.side_effect = lambda texts: [[3.0] + [0.0] * 2047 for _ in texts]
+        v3 = Mock()
+        v3.encode.side_effect = lambda texts: [[3.0] + [0.0] * 2047 for _ in texts]
         with tempfile.TemporaryDirectory() as folder:
             db = Path(folder) / "a.db"
             with sqlite3.connect(db) as con:
@@ -89,10 +89,11 @@ class PublicBuildTests(unittest.TestCase):
                 con.executemany("INSERT INTO corpus_translations VALUES(?,?)", [(1, "kala"), (2, "maja")])
             vectors = {"p1": "stored"}
             with patch.dict(sys.modules, {"scripts.embeddings": SimpleNamespace(),
-                                          "scripts.embeddings.backends": SimpleNamespace(Large=lambda: large)}), \
+                                          "scripts.embeddings.backends": SimpleNamespace(SouthEstonianV3=lambda: v3)}), \
                     patch.object(sys, "path", list(sys.path)):
                 build._embed_missing(vectors, db, (("corpus_translations", [(1, "p1"), (2, "p2")]),), folder)
-        large.encode.assert_called_once_with(["maja"])
+        v3.encode.assert_called_once_with(["maja"])
+        v3.close.assert_called_once()
         self.assertEqual(vectors["p1"], "stored")
         values = json.loads(vectors["p2"])
         self.assertEqual((len(values), values[0]), (build.VEC_DIM, 1.0))

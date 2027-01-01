@@ -23,12 +23,15 @@ DATA_REVISION = os.getenv("VRO_DATA_REV", "v1.2.0")
 GIELLA_REPO = os.getenv("VRO_GIELLA_HF_REPO", "south-estonian-nlp/south-estonian-giellalt")
 GIELLA_REVISION = os.getenv("VRO_GIELLA_HF_REVISION", "giella-v3.8.1")
 MT_REPO, MT_REVISION = "south-estonian-nlp/vaike-vanker", "a8a42221ff2ce7122472774f5776f9271061217e"
-SEMANTIC_REPO, SEMANTIC_REVISION = "voyageai/voyage-4-nano", "433ece5e27a1611e9360dd7134ecaaf79fb3681d"
+SEMANTIC_REPO, SEMANTIC_REVISION = (
+    "south-estonian-nlp/south-estonian-embeddings",
+    "f4fb50f8a6f48e0850981cf30da510d02776c702",
+)
 
 _DATA_FILES = ("south_estonian_public.db", "lewn-public.xml", "LICENSE", "NOTICE", "LICENSE-NC-SA")
 _MT_FILES = ("config.json", "generation_config.json", "tokenizer.json", "tokenizer_config.json", "model.safetensors")
 _SEMANTIC_FILES = (
-    "1_Pooling/config.json", "LICENSE.txt", "NOTICE.txt", "config.json", "config_sentence_transformers.json",
+    "1_Pooling/config.json", "LICENSE", "NOTICE", "config.json", "config_sentence_transformers.json",
     "merges.txt", "modeling_qwen3_bidirectional.py", "modules.json", "sentence_bert_config.json", "tokenizer.json",
     "tokenizer_config.json", "vocab.json", "model.safetensors",
 )
@@ -123,8 +126,8 @@ def install_mt(settings: Settings, source: Path | None = None) -> None:
 
 def install_semantic(settings: Settings) -> None:
     _require("semantic", "torch", "sentence_transformers")
-    folder = settings.models_dir / "voyage_4_nano"
-    _say(f"Query embedding model (Apache-2.0) -> {folder}")
+    folder = settings.models_dir / "south_estonian_embeddings"
+    _say(f"South Estonian embedding model v3 (Apache-2.0) -> {folder}")
     for file in _SEMANTIC_FILES:
         _download(f"{HUB}/{SEMANTIC_REPO}/resolve/{SEMANTIC_REVISION}/{file}", folder / file)
 
@@ -162,7 +165,7 @@ def main(argv: list[str] | None = None) -> None:
         (options.data, settings.south_estonian_db, lambda: install_data(settings, options.edition)),
         (options.giella, giella_marker, lambda: install_giella(settings)),
         (options.mt, settings.models_dir / "vaike_vanker" / "model.safetensors", lambda: install_mt(settings)),
-        (options.semantic, settings.models_dir / "voyage_4_nano" / "model.safetensors", lambda: install_semantic(settings)),
+        (options.semantic, settings.models_dir / "south_estonian_embeddings" / "model.safetensors", lambda: install_semantic(settings)),
     )
     try:
         for wanted, marker, install in steps:

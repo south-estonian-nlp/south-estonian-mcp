@@ -1,4 +1,4 @@
-"""Offline local Voyage-4-Nano runner (512-dim Matryoshka embeddings)."""
+"""Offline local South Estonian Embeddings v3 runner (512-dim Matryoshka embeddings)."""
 from __future__ import annotations
 
 import os
@@ -32,8 +32,8 @@ def vector8_json(vec: np.ndarray | list[float], dim: int = DEFAULT_DIM) -> str:
     return "[" + ",".join(f"{float(x):.5f}" for x in arr) + "]"
 
 
-class VoyageNanoRunner:
-    """Thread-safe lazy loader for local models/voyage_4_nano."""
+class SouthEstonianEmbeddingsRunner:
+    """Thread-safe lazy loader for local models/south_estonian_embeddings (v3)."""
 
     def __init__(
         self,
@@ -62,7 +62,7 @@ class VoyageNanoRunner:
                 return
             if not (self.model_dir / "model.safetensors").exists():
                 raise FileNotFoundError(
-                    f"Local Voyage-4-Nano weights not found at {self.model_dir}. "
+                    f"Local South Estonian Embeddings weights not found at {self.model_dir}. "
                     "Run `south-estonian-mcp setup --semantic` first."
                 )
             os.environ.setdefault("HF_HUB_OFFLINE", "1")
@@ -125,3 +125,7 @@ class VoyageNanoRunner:
 
     def encode_documents(self, texts: list[str]) -> np.ndarray:
         return self.encode(texts, role="document")
+
+
+# Backwards-compatible alias
+VoyageNanoRunner = SouthEstonianEmbeddingsRunner

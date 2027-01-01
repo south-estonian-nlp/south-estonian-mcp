@@ -2,7 +2,7 @@
 """Build public South Estonian MCP databases directly and exclusively from vro-corpora Postgres.
 
 Never bypasses vro-corpora: all corpus units, human translations, dictionary entries,
-and 512D Matryoshka voyage-4-large embeddings come straight from vro-corpora's active
+and 512D Matryoshka south-estonian-embeddings v3 vectors come straight from vro-corpora's active
 PostgreSQL releases.
 
 Usage:
@@ -142,8 +142,8 @@ def _connect_pg(vro_corpora_root: Path):
     return connect()
 
 
-def _fetch_large_vectors(pg, passage_ids: set[str], np_mod) -> dict[str, str]:
-    """Batch primary-key lookup of 2048D voyage-4-large vectors -> 512D L2-normalized JSON."""
+def _fetch_v3_vectors(pg, passage_ids: set[str], np_mod) -> dict[str, str]:
+    """Batch primary-key lookup of 2048D south-estonian-embeddings v3 vectors -> 512D L2-normalized JSON."""
     if not passage_ids:
         return {}
     pids = list(passage_ids)
@@ -155,7 +155,7 @@ def _fetch_large_vectors(pg, passage_ids: set[str], np_mod) -> dict[str, str]:
             """
             SELECT passage_id, embedding::text
             FROM embeddings.vectors
-            WHERE model = 'large' AND passage_id = ANY(%s)
+            WHERE model = 'v3' AND passage_id = ANY(%s)
             """,
             (batch,),
         ).fetchall()
@@ -165,12 +165,12 @@ def _fetch_large_vectors(pg, passage_ids: set[str], np_mod) -> dict[str, str]:
             if norm > 1e-12:
                 arr = arr / norm
             out[pid] = "[" + ",".join(f"{float(x):.5f}" for x in arr) + "]"
-    print(f"  [pg-vecs] fetched {len(out):,} / {len(pids):,} voyage-4-large vectors in {time.time() - t0:.1f}s", flush=True)
+    print(f"  [pg-vecs] fetched {len(out):,} / {len(pids):,} south-estonian-embeddings v3 vectors in {time.time() - t0:.1f}s", flush=True)
     return out
 
 
 def _embed_missing(vec_map, db_path, tables, vro_corpora):
-    """Embed texts without a stored vector through vro-corpora's cached voyage-4-large client."""
+    """Embed texts without a stored vector locally with vro-corpora's SouthEstonianV3 backend."""
     text_sql = {
         "corpus_units": "SELECT id,text FROM corpus_units",
         "corpus_translations": "SELECT id,translated_text FROM corpus_translations",
@@ -187,13 +187,17 @@ def _embed_missing(vec_map, db_path, tables, vro_corpora):
     if not texts:
         return
     sys.path.insert(0, str(vro_corpora))
-    from scripts.embeddings.backends import Large
+    from scripts.embeddings.backends import SouthEstonianV3
 
-    print(f"  [voyage] embedding {len(texts):,} missing texts with voyage-4-large", flush=True)
-    for pid, vec in zip(texts, Large().encode(list(texts.values())), strict=True):
-        values = [float(x) for x in vec[:VEC_DIM]]
-        norm = math.sqrt(sum(x * x for x in values))
-        vec_map[pid] = "[" + ",".join(f"{x / norm:.5f}" for x in values) + "]"
+    print(f"  [v3] embedding {len(texts):,} missing texts with south-estonian-embeddings v3", flush=True)
+    backend = SouthEstonianV3()
+    try:
+        for pid, vec in zip(texts, backend.encode(list(texts.values())), strict=True):
+            values = [float(x) for x in vec[:VEC_DIM]]
+            norm = math.sqrt(sum(x * x for x in values))
+            vec_map[pid] = "[" + ",".join(f"{x / norm:.5f}" for x in values) + "]"
+    finally:
+        backend.close()
 
 
 def _cached_predictions(path, languages, labels):
@@ -579,9 +583,9 @@ def cmd_export(args: argparse.Namespace) -> None:
     con.close()
     print(f"[dict] exported {len(entry_id_to_rowid):,} entries, {len(def_pids):,} defs, {len(cog_rows):,} cognates ({time.time()-t0:.1f}s)", flush=True)
 
-    # 4. Fetch 100% pure voyage-4-large vectors from Postgres by passage_id PK
+    # 4. Fetch 100% pure south-estonian-embeddings v3 vectors from Postgres by passage_id PK
     all_pids = {pid for _, pid in unit_pids} | {pid for _, pid in tr_pids} | {pid for _, pid in def_pids}
-    vec_map = _fetch_large_vectors(pg, all_pids, np)
+    vec_map = _fetch_v3_vectors(pg, all_pids, np)
     pg.close()
     vec_tables = (("corpus_units", unit_pids), ("corpus_translations", tr_pids), ("dict_definitions", def_pids))
     _embed_missing(vec_map, out_path, vec_tables, args.vro_corpora)
@@ -594,7 +598,7 @@ def cmd_export(args: argparse.Namespace) -> None:
         matched = [(tbl, rid, vec_map[pid]) for rid, pid in pairs if pid in vec_map]
         scon.executemany("INSERT INTO vecs VALUES (?, ?, ?)", matched)
         pct = (len(matched) / len(pairs) * 100) if pairs else 100.0
-        print(f"  [vecs] {tbl:20s}: {len(matched):7,} / {len(pairs):7,} ({pct:.2f}%) matched voyage-4-large", flush=True)
+        print(f"  [vecs] {tbl:20s}: {len(matched):7,} / {len(pairs):7,} ({pct:.2f}%) matched v3", flush=True)
     scon.execute("CREATE INDEX idx_v ON vecs(tbl)")
     scon.commit()
     scon.close()
@@ -660,7 +664,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="cmd", required=True)
 
-    p_exp = sub.add_parser("export", help="Export SQLite DB + staged voyage-4-large vectors from vro-corpora Postgres")
+    p_exp = sub.add_parser("export", help="Export SQLite DB + staged south-estonian-embeddings v3 vectors from vro-corpora Postgres")
     p_exp.add_argument("--edition", choices=("open", "research"), required=True)
     p_exp.add_argument("--out", required=True)
     p_exp.add_argument("--vro-corpora", default=str(ROOT.parent / "vro-corpora"))
@@ -669,7 +673,7 @@ def main() -> None:
     p_exp.add_argument("--classification-sqlite", type=Path, help="Defaults to latest corpus LID run")
     p_exp.add_argument("--lid-model", type=Path, help="Local xlm_roberta_context directory for cache misses")
 
-    p_fin = sub.add_parser("finalize", help="Apply staged voyage-4-large vectors and build libSQL DiskANN indexes")
+    p_fin = sub.add_parser("finalize", help="Apply staged south-estonian-embeddings v3 vectors and build libSQL DiskANN indexes")
     p_fin.add_argument("--db", required=True)
 
     p_trim = sub.add_parser("trim", help="Drop the unused columns of a finished database")

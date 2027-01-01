@@ -309,9 +309,9 @@ class VroTools:
             with self._get_lock():
                 runner = getattr(self, "_nano_runner", None)
                 if runner is None:
-                    from .runners.embeddings import VoyageNanoRunner
+                    from .runners.embeddings import SouthEstonianEmbeddingsRunner
 
-                    runner = VoyageNanoRunner(self.settings.models_dir / "voyage_4_nano")
+                    runner = SouthEstonianEmbeddingsRunner(self.settings.models_dir / "south_estonian_embeddings")
                     self._nano_runner = runner
         return runner
 
@@ -1510,9 +1510,9 @@ class VroTools:
 
     def check_setup(self) -> dict[str, Any]:
         model_checks = {
-            "voyage_4_nano": self._dir_availability(
-                "voyage_4_nano",
-                self.settings.models_dir / "voyage_4_nano",
+            "south_estonian_embeddings": self._dir_availability(
+                "south_estonian_embeddings",
+                self.settings.models_dir / "south_estonian_embeddings",
                 ("config.json", "model.safetensors"),
             ),
             "vaike_vanker": self._dir_availability(

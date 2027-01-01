@@ -31,8 +31,10 @@ The separate `south-estonian-giellalt` repository distributes the compiled
 Võro, Seto and Mulgi GiellaLT files under GPL-3.0. They are not part of the
 package. [GiellaLT](https://giellalt.github.io/)
 
-Voyage-4-Nano is available directly from Voyage AI under Apache-2.0.
-[Model card and license](https://huggingface.co/voyageai/voyage-4-nano)
+The offline query embedding model `south-estonian-nlp/south-estonian-embeddings`
+(v3, fine-tuned from Voyage-4-Nano) is downloaded from Hugging Face under
+Apache-2.0.
+[Model card and license](https://huggingface.co/south-estonian-nlp/south-estonian-embeddings)
 
 The offline translation model `south-estonian-nlp/vaike-vanker` is downloaded
 from Hugging Face under CC BY-NC-SA 4.0 (noncommercial).
