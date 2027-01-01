@@ -696,6 +696,8 @@ def create_server(allowed_hosts: list[str] | None = None) -> Any:
         Translate text with a machine translation model trained for South Estonian.
         Supports all directions between Võro (`vro`), Seto (`seto`), Mulgi
         (`mulgi`), Estonian (`et`), English (`en`), and Finnish (`fi`).
+        Target `vro_q` gives Võro with the word-final q (mõtsaq) and `vro` gives
+        it without. As a source, `vro` reads both.
         """
         return tools.translate_mt(
             text,

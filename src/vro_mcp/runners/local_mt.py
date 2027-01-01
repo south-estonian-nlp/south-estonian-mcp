@@ -13,7 +13,8 @@ from typing import Any
 
 MAX_TOKENS = 256
 CPU_MODEL = "ct2-int8"  # written by convert_for_cpu, inside the model folder
-VALID_MT_LANGUAGES = {"vro", "seto", "mulgi", "et", "en", "fi"}
+VALID_MT_LANGUAGES = {"vro", "vro_q", "seto", "mulgi", "et", "en", "fi"}
+OPTIONAL_MT_LANGUAGES = {"vro_q"}  # Võro with the word-final q, only in models trained for it
 ALIASES = {
     "voru": "vro",
     "võro": "vro",
@@ -53,7 +54,7 @@ def normalize_mt_lang(code: str) -> str:
     if norm not in VALID_MT_LANGUAGES:
         raise ValueError(
             f"Unsupported MT language: {code!r}. "
-            "Supported: vro, seto, mulgi, et, en, fi."
+            "Supported: vro, vro_q, seto, mulgi, et, en, fi."
         )
     return norm
 
@@ -167,6 +168,7 @@ class VaikeVankerMTRunner:
             tokenizer.no_truncation()
 
             langs = {lang: tokenizer.token_to_id(f"__{lang}__") for lang in VALID_MT_LANGUAGES}
+            langs = {lang: tid for lang, tid in langs.items() if tid is not None or lang not in OPTIONAL_MT_LANGUAGES}
             if any(tid is None for tid in langs.values()):
                 raise RuntimeError(f"Tokenizer at {self.model_dir} is missing required language tokens.")
 
@@ -254,8 +256,8 @@ class VaikeVankerMTRunner:
     def translate(self, text: str, source_lang: str, target_lang: str) -> dict[str, Any]:
         src = normalize_mt_lang(source_lang)
         tgt = normalize_mt_lang(target_lang)
-        if src == tgt:
-            raise ValueError(f"Source and target language must differ (got {src!r}).")
+        if src.removesuffix("_q") == tgt.removesuffix("_q"):
+            raise ValueError(f"Source and target language must differ (got {src!r} and {tgt!r}).")
 
         stripped = text.strip()
         if not stripped:
@@ -267,7 +269,10 @@ class VaikeVankerMTRunner:
                 "translated_text": "",
             }
 
-        _, tokenizer, _, _, _ = self._ensure_loaded()
+        _, tokenizer, _, langs, _ = self._ensure_loaded()
+        for lang in (src, tgt):
+            if lang not in langs:
+                raise ValueError(f"The installed model does not know {lang!r}. Use 'vro'.")
         cleaned = re.sub(r"\[(?:---|\.\.\.)\]", " ", stripped).translate(_QUOTES)
         lines = [" ".join(line.split()) for line in cleaned.splitlines()]
         packed = [_pack(line, self.max_tokens, lambda s: len(self._ids(tokenizer, s))) if line else [] for line in lines]

@@ -863,8 +863,6 @@ class VroTools:
         try:
             src = normalize_mt_lang(source_lang)
             tgt = normalize_mt_lang(target_lang)
-            if src == tgt:
-                raise ValueError(f"Source and target language must differ (got {src!r}).")
             return self._get_mt().translate(cleaned, source_lang=src, target_lang=tgt)
         except ValueError as exc:
             return {"error": "unsupported_direction", "detail": str(exc)}

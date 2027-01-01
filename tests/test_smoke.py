@@ -503,6 +503,41 @@ class SmokeTests(unittest.TestCase):
         self.assertEqual(model.source, [["__et__", "Tere", "</s>"]])
         self.assertEqual(model.options["target_prefix"], [["__vro__"]])
 
+    def test_setup_replaces_an_older_translation_model(self) -> None:
+        import tempfile
+
+        from vro_mcp import installer
+
+        with tempfile.TemporaryDirectory() as root:
+            settings = replace(load_settings(), models_dir=Path(root))
+            folder = Path(root) / "vaike_vanker"
+            (folder / "ct2-int8").mkdir(parents=True)
+            (folder / "ct2-int8" / "model.bin").touch()
+            self.assertFalse(installer._mt_marker(settings).exists())  # installed before releases were recorded
+            (folder / installer.MT_MARKER).write_text("older\n")
+            self.assertFalse(installer._mt_marker(settings).exists())
+            (folder / installer.MT_MARKER).write_text(installer.MT_REVISION + "\n")
+            self.assertTrue(installer._mt_marker(settings).exists())
+
+    def test_vro_q_needs_a_model_that_knows_it(self) -> None:
+        from vro_mcp.runners.local_mt import VaikeVankerMTRunner
+
+        tools = VroTools(load_settings())
+        runner = VaikeVankerMTRunner("unused")
+        runner._net = (None, None, None, {"et": 4, "vro": 5}, "cpu")
+        tools._mt_runner = runner
+        old = tools.translate_mt("Tere", source_lang="et", target_lang="vro_q")
+        self.assertEqual(old["error"], "unsupported_direction")
+        self.assertIn("vro_q", old["detail"])
+        for source, target in (("vro", "vro_q"), ("vro_q", "vro")):
+            same = tools.translate_mt("Tere", source_lang=source, target_lang=target)
+            self.assertEqual(same["error"], "unsupported_direction")
+        runner._net = (None, None, None, {"et": 4, "vro": 5, "vro_q": 6}, "cpu")
+        runner._ids = lambda tokenizer, text: text.split()
+        runner._generate = lambda pieces, source, target: [(f"{source}>{target}", False) for _ in pieces]
+        new = tools.translate_mt("Tere", source_lang="et", target_lang="vro_q")
+        self.assertEqual((new["target_lang"], new["translated_text"]), ("vro_q", "et>vro_q"))
+
     def test_translate_reports_missing_local_model_cleanly(self) -> None:
         tools = VroTools(replace(load_settings(), models_dir=Path("/tmp/no-such-models-dir")))
         result = tools.translate_mt("Täna", source_lang="et", target_lang="vro")

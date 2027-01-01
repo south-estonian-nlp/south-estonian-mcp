@@ -22,7 +22,8 @@ DATA_REPO = os.getenv("VRO_DATA_HF_REPO", "south-estonian-nlp/south-estonian-mcp
 DATA_REVISION = os.getenv("VRO_DATA_REV", "v1.3.0")
 GIELLA_REPO = os.getenv("VRO_GIELLA_HF_REPO", "south-estonian-nlp/south-estonian-giellalt")
 GIELLA_REVISION = os.getenv("VRO_GIELLA_HF_REVISION", "giella-v3.8.1")
-MT_REPO, MT_REVISION = "south-estonian-nlp/vaike-vanker", "a8a42221ff2ce7122472774f5776f9271061217e"
+MT_REPO, MT_REVISION = "south-estonian-nlp/vaike-vanker", "9c29f103be58f4cac51e88401433d23609f97ccf"
+MT_MARKER = ".mt-release"  # which revision the installed model is
 SEMANTIC_REPO, SEMANTIC_REVISION = (
     "south-estonian-nlp/south-estonian-embeddings",
     "f4fb50f8a6f48e0850981cf30da510d02776c702",
@@ -124,7 +125,17 @@ def install_mt(settings: Settings, source: Path | None = None) -> None:
         for file in _MT_FILES:
             _download(f"{base}/{file}", folder / file)
     _say("  preparing the CPU version")
+    (folder / MT_MARKER).unlink(missing_ok=True)
     convert_for_cpu(folder)
+    (folder / MT_MARKER).write_text(MT_REVISION + "\n")
+
+
+def _mt_marker(settings: Settings) -> Path:
+    """The fast CPU copy, or a name that does not exist when it was made from another release of the model."""
+    folder = settings.models_dir / "vaike_vanker"
+    release = folder / MT_MARKER
+    current = release.exists() and release.read_text().strip() == MT_REVISION
+    return folder / "ct2-int8" / "model.bin" if current else folder / ".not-installed"
 
 
 def install_semantic(settings: Settings) -> None:
@@ -167,7 +178,7 @@ def main(argv: list[str] | None = None) -> None:
     steps = (
         (options.data, settings.south_estonian_db, lambda: install_data(settings, options.edition)),
         (options.giella, giella_marker, lambda: install_giella(settings)),
-        (options.mt, settings.models_dir / "vaike_vanker" / "ct2-int8" / "model.bin", lambda: install_mt(settings)),
+        (options.mt, _mt_marker(settings), lambda: install_mt(settings)),
         (options.semantic, settings.models_dir / "south_estonian_embeddings" / "model.safetensors", lambda: install_semantic(settings)),
     )
     try:
