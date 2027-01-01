@@ -3,7 +3,7 @@
 ## Identity & Subvarieties
 - **Language code:** `seto` (Seto; *seto kiil* / *seto keeľ*)
 - **Family Relationship:** Closest sister variety to Võro within Eastern South Estonian (historically forming a tight Võro-Seto linguistic unit while maintaining strong Seto community, Orthodox cultural lexicon, and distinctive eastern grammar).
-- **MCP Support:** Extensive `unified_dictionary` + `smugri4_seto_dictionary` + `eki_seto_dictionary` coverage, large corpus (`setomaa_pdf`, `setomaa_newspaper_corpus_cc`, `murdekorpus_seto`, `kogukond_setomaa`), parallel examples (`et`/`en`), Seto-tailored leakage linter, context-aware offline language classifier (`seto` vs `vro`), and bidirectional offline MT (Väike Vanker, all directions among `seto`, `vro`, `mulgi`, `et`, `en`, `fi`).
+- **MCP Support:** Extensive `unified_dictionary` + `smugri4_seto_dictionary` + `eki_seto_dictionary` coverage, large corpus (`setomaa_pdf`, `setomaa_newspaper_corpus_cc`, `murdekorpus_seto`, `kogukond_setomaa`), parallel examples (`et`/`en`), Seto-tailored leakage linter, context-aware offline language classifier (`seto` vs `vro`), and machine translation (`translate_mt`, all directions among `seto`, `vro`, `mulgi`, `et`, `en`, `fi`).
 
 ## Orthography & Text Normalization Traps
 1. **Apostrophe `'` / `’` (and `q`) Ambiguity:**

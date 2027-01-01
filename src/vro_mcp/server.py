@@ -693,8 +693,8 @@ def create_server(allowed_hosts: list[str] | None = None) -> Any:
         target_lang: str = "et",
     ) -> dict[str, Any]:
         """
-        Offline machine translation using Väike Vanker (`south-estonian-nlp/vaike-vanker`,
-        418M). Supports all directions between Võro (`vro`), Seto (`seto`), Mulgi
+        Translate text with a machine translation model trained for South Estonian.
+        Supports all directions between Võro (`vro`), Seto (`seto`), Mulgi
         (`mulgi`), Estonian (`et`), English (`en`), and Finnish (`fi`).
         """
         return tools.translate_mt(

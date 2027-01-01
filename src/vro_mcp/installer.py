@@ -109,8 +109,9 @@ def _require(extra: str, *modules: str) -> None:
 
 
 def install_mt(settings: Settings, source: Path | None = None) -> None:
-    """Fetch Väike Vanker (418M, ~1 GB, CC BY-NC-SA 4.0 noncommercial)."""
-    _require("local-mt", "torch", "transformers", "tokenizers", "safetensors")
+    """Fetch Väike Vanker (418M, ~1 GB, CC BY-NC-SA 4.0 noncommercial) and make its faster CPU copy."""
+    _require("local-mt", "torch", "transformers", "tokenizers", "safetensors", "ctranslate2")
+    from .runners.local_mt import convert_for_cpu
 
     folder = settings.models_dir / "vaike_vanker"
     folder.mkdir(parents=True, exist_ok=True)
@@ -122,6 +123,8 @@ def install_mt(settings: Settings, source: Path | None = None) -> None:
     else:
         for file in _MT_FILES:
             _download(f"{base}/{file}", folder / file)
+    _say("  preparing the CPU version")
+    convert_for_cpu(folder)
 
 
 def install_semantic(settings: Settings) -> None:
@@ -164,7 +167,7 @@ def main(argv: list[str] | None = None) -> None:
     steps = (
         (options.data, settings.south_estonian_db, lambda: install_data(settings, options.edition)),
         (options.giella, giella_marker, lambda: install_giella(settings)),
-        (options.mt, settings.models_dir / "vaike_vanker" / "model.safetensors", lambda: install_mt(settings)),
+        (options.mt, settings.models_dir / "vaike_vanker" / "ct2-int8" / "model.bin", lambda: install_mt(settings)),
         (options.semantic, settings.models_dir / "south_estonian_embeddings" / "model.safetensors", lambda: install_semantic(settings)),
     )
     try:

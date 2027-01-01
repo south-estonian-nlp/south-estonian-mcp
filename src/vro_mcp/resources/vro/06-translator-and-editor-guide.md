@@ -17,7 +17,7 @@ Produce idiomatic, grammatically consistent Võro text (practical Võro Institut
 ## Recommended MCP Tool Workflow for Võro
 1. **Orient & Plan:** Call `get_grammar_resource("vro", "guide")`, `get_grammar_resource("vro", "verbs")`, and `get_grammar_resource("vro", "vocabulary")`.
 2. **Drafting / MT Aid:**
-   - Offline MT (Väike Vanker): `translate_mt(text, source_lang, target_lang)` supports all directions among `vro`, `seto`, `mulgi`, `et`, `en`, and `fi`.
+   - Machine translation: `translate_mt(text, source_lang, target_lang)` supports all directions among `vro`, `seto`, `mulgi`, `et`, `en`, and `fi`.
    - Parallel & Corpus Precedents: `search_parallel_examples(query, lang="vro", mode="hybrid", origin_filter="human")` and `search_corpus(query, lang="vro", mode="hybrid")`.
 3. **Lexical & Morphological Verification:**
    - `lookup_words(words, lang="vro")` / `search_dictionary_semantic(query, lang="vro")`.

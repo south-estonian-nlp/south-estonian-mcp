@@ -72,8 +72,7 @@ spell/grammar results as warnings, not final proof.
    places, military/political terms, quotes, source names). Do not "improve" or
    reinterpret facts.
 
-2. **Produce an initial machine translation.** Use `translate_mt` (powered offline by
-   Väike Vanker) to create a draft. Supported languages are `vro`, `seto`, `mulgi`,
+2. **Produce an initial machine translation.** Use `translate_mt` to create a draft. Supported languages are `vro`, `seto`, `mulgi`,
    `et`, `en`, and `fi` in all directions (3-letter aliases such as `est`, `eng`,
    `fin` are also accepted). Treat this as a rough translation, not final output.
 

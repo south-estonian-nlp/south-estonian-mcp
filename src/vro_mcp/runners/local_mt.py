@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 import threading
 from collections import Counter
 from collections.abc import Callable
@@ -11,6 +12,7 @@ from typing import Any
 
 
 MAX_TOKENS = 256
+CPU_MODEL = "ct2-int8"  # written by convert_for_cpu, inside the model folder
 VALID_MT_LANGUAGES = {"vro", "seto", "mulgi", "et", "en", "fi"}
 ALIASES = {
     "voru": "vro",
@@ -113,6 +115,16 @@ def _pack(text: str, limit: int, count: Callable[[str], int]) -> list[str]:
     return pieces
 
 
+def convert_for_cpu(model_dir: Path) -> None:
+    """Write the CTranslate2 int8 copy, which is several times faster than PyTorch on a CPU."""
+    from ctranslate2.converters import TransformersConverter
+
+    part = model_dir / f"{CPU_MODEL}.part"
+    TransformersConverter(str(model_dir)).convert(str(part), quantization="int8", force=True)
+    shutil.rmtree(model_dir / CPU_MODEL, ignore_errors=True)
+    os.replace(part, model_dir / CPU_MODEL)
+
+
 class VaikeVankerMTRunner:
     """Thread-safe lazy offline loader for models/vaike_vanker."""
 
@@ -141,7 +153,6 @@ class VaikeVankerMTRunner:
 
             import torch
             from tokenizers import Tokenizer
-            from transformers import M2M100ForConditionalGeneration
 
             device = self.requested_device
             if device == "auto":
@@ -159,13 +170,27 @@ class VaikeVankerMTRunner:
             if any(tid is None for tid in langs.values()):
                 raise RuntimeError(f"Tokenizer at {self.model_dir} is missing required language tokens.")
 
+            langs = {k: int(v) for k, v in langs.items()}
+            if device == "cpu" and (self.model_dir / CPU_MODEL / "model.bin").exists():
+                import ctranslate2
+
+                # PyTorch and CTranslate2 may see one OpenMP thread in a container, so the count is set here.
+                model = ctranslate2.Translator(
+                    str(self.model_dir / CPU_MODEL), device="cpu", compute_type="int8",
+                    intra_threads=min(4, os.cpu_count() or 1),
+                )
+                self._net = (None, tokenizer, model, langs, device)
+                return self._net
+
+            from transformers import M2M100ForConditionalGeneration
+
             dtype = torch.float32 if device == "cpu" else torch.float16
             model = M2M100ForConditionalGeneration.from_pretrained(
                 str(self.model_dir), local_files_only=True, dtype=dtype
             ).to(device)
             model.eval()
 
-            self._net = (torch, tokenizer, model, {k: int(v) for k, v in langs.items()}, device)
+            self._net = (torch, tokenizer, model, langs, device)
             return self._net
 
     def _ids(self, tokenizer: Any, text: str) -> list[int]:
@@ -180,19 +205,32 @@ class VaikeVankerMTRunner:
         for at in range(0, len(order), self.batch_size):
             batch = order[at:at + self.batch_size]
             width = len(ids[batch[0]]) + 2
-            x = torch.tensor(
-                [[langs[source], *ids[i], end] + [pad] * (width - len(ids[i]) - 2) for i in batch],
-                device=device,
-            )
-            with torch.inference_mode():
-                rows = model.generate(
-                    input_ids=x,
-                    attention_mask=x.ne(pad).long(),
-                    num_beams=1,
-                    do_sample=False,
-                    forced_bos_token_id=langs[target],
-                    max_new_tokens=width * 3 // 2 + 40,
-                ).tolist()
+            limit = width * 3 // 2 + 40
+            if torch is None:
+                name = tokenizer.id_to_token
+                results = model.translate_batch(
+                    [[name(t) for t in (langs[source], *ids[i], end)] for i in batch],
+                    target_prefix=[[name(langs[target])]] * len(batch),
+                    beam_size=1,
+                    max_decoding_length=limit,
+                    return_end_token=True,
+                )
+                # The same layout as PyTorch rows: start, language, text, end.
+                rows = [[end, *map(tokenizer.token_to_id, result.hypotheses[0])] for result in results]
+            else:
+                x = torch.tensor(
+                    [[langs[source], *ids[i], end] + [pad] * (width - len(ids[i]) - 2) for i in batch],
+                    device=device,
+                )
+                with torch.inference_mode():
+                    rows = model.generate(
+                        input_ids=x,
+                        attention_mask=x.ne(pad).long(),
+                        num_beams=1,
+                        do_sample=False,
+                        forced_bos_token_id=langs[target],
+                        max_new_tokens=limit,
+                    ).tolist()
             for i, row in zip(batch, rows):
                 text = tokenizer.decode([t for t in row if t not in special], skip_special_tokens=False)
                 text = text.replace(" \u0301", "´")

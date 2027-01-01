@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import unittest
+from types import SimpleNamespace
 
 from dataclasses import replace
 from pathlib import Path
@@ -475,6 +476,32 @@ class SmokeTests(unittest.TestCase):
             self.assertEqual(result["source_lang"], src_exp)
             self.assertEqual(result["target_lang"], tgt_exp)
         self.assertEqual(len(calls), 5)
+
+    def test_cpu_model_gets_tokens_and_its_output_is_cleaned(self) -> None:
+        from vro_mcp.runners.local_mt import VaikeVankerMTRunner
+
+        words = ["<s>", "<pad>", "</s>", "<unk>", "__et__", "__vro__", "Tere", "Tereq"]
+
+        class FakeTokenizer:
+            id_to_token = staticmethod(words.__getitem__)
+            token_to_id = staticmethod(words.index)
+
+            def encode(self, text: str, add_special_tokens: bool) -> SimpleNamespace:
+                return SimpleNamespace(ids=[words.index(word) for word in text.split()])
+
+            def decode(self, ids: list[int], skip_special_tokens: bool) -> str:
+                return " ".join(words[i] for i in ids)
+
+        class FakeModel:
+            def translate_batch(self, source: list[list[str]], **options: object) -> list[SimpleNamespace]:
+                self.source, self.options = source, options
+                return [SimpleNamespace(hypotheses=[["__vro__", "Tereq", "</s>"]]) for _ in source]
+
+        runner, model = VaikeVankerMTRunner("unused"), FakeModel()
+        runner._net = (None, FakeTokenizer(), model, {"et": 4, "vro": 5}, "cpu")
+        self.assertEqual(runner.translate("Tere", "et", "vro")["translated_text"], "Tereq")
+        self.assertEqual(model.source, [["__et__", "Tere", "</s>"]])
+        self.assertEqual(model.options["target_prefix"], [["__vro__"]])
 
     def test_translate_reports_missing_local_model_cleanly(self) -> None:
         tools = VroTools(replace(load_settings(), models_dir=Path("/tmp/no-such-models-dir")))

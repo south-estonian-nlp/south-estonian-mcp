@@ -19,4 +19,4 @@ Interpret Mulgi faithfully across all five parishes (**Karksi, Halliste, Helme, 
 3. Purity & Language ID Check:
    - Run `check_purity(text=draft, lang="mulgi")`. Note that the Mulgi ruleset intentionally allows `-b/-p`, `-me`, `-n`, `-ge`, `-ss`, and `-te/-de` while flagging Estonian `-nud`, `-tud`, `-vad`, `-takse`, `-ksin`, `-sse`, `pole`.
    - Confirm variety classification: `classify_language(draft, source_lang_prior="mulgi")`.
-4. **Offline MT Draft (Väike Vanker):** Use `translate_mt(text, source_lang, target_lang)` in any direction among `mulgi`, `vro`, `seto`, `et`, `en`, and `fi` to create an initial draft, then verify lexicon and parish forms against `eki_mulgi_dictionary`, `uitsainus_mulgimaa`, and `check_purity(..., lang="mulgi")`.
+4. **MT Draft:** Use `translate_mt(text, source_lang, target_lang)` in any direction among `mulgi`, `vro`, `seto`, `et`, `en`, and `fi` to create an initial draft, then verify lexicon and parish forms against `eki_mulgi_dictionary`, `uitsainus_mulgimaa`, and `check_purity(..., lang="mulgi")`.
