@@ -273,7 +273,7 @@ def create_server(allowed_hosts: list[str] | None = None) -> Any:
         include_urls: bool = False,
     ) -> dict[str, Any]:
         """
-        Hybrid semantic (offline Voyage-4-Nano + libSQL DiskANN) and FTS5
+        Hybrid semantic (meaning-based) and FTS5 full-text
         search across South Estonian dictionary definitions. Best for concept
         or meaning queries in Estonian, English, or South Estonian.
         """
@@ -397,7 +397,7 @@ def create_server(allowed_hosts: list[str] | None = None) -> Any:
     ) -> dict[str, Any]:
         """
         Search monolingual South Estonian corpus units across all 7 languages.
-        `mode`: 'fts' (BM25), 'vector' (offline Voyage-4-Nano + DiskANN), or
+        `mode`: 'fts' (BM25), 'vector' (by meaning), or
         'hybrid' (RRF fusion, default). Set `include_context=True` to fetch
         adjacent +-1 units from the same document; LID warnings appear only on
         strong disagreement (>= 70%).

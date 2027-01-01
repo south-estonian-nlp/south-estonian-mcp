@@ -16,7 +16,7 @@
   <a href="https://www.python.org/downloads/"><img src="https://img.shields.io/badge/PYTHON-3.11%2B-FAF8F4?style=flat-square&labelColor=18181B" alt="Python 3.11+" /></a>
   <a href="https://pypi.org/project/south-estonian-mcp/"><img src="https://img.shields.io/pypi/v/south-estonian-mcp?style=flat-square&label=PYPI&color=FAF8F4&labelColor=18181B" alt="PyPI version" /></a>
   <a href="https://github.com/south-estonian-nlp/south-estonian-mcp/blob/main/LICENSE"><img src="https://img.shields.io/badge/LICENSE-MIT%20%2B%20APACHE--2.0-D91C2B?style=flat-square&labelColor=18181B" alt="MIT and Apache-2.0 licences" /></a>
-  <a href="https://huggingface.co/datasets/south-estonian-nlp/south-estonian-mcp-data"><img src="https://img.shields.io/badge/DATASET-HF%20v1.2.0-FAF8F4?style=flat-square&labelColor=18181B" alt="Dataset HF v1.2.0" /></a>
+  <a href="https://huggingface.co/datasets/south-estonian-nlp/south-estonian-mcp-data"><img src="https://img.shields.io/badge/DATASET-HF%20v1.3.0-FAF8F4?style=flat-square&labelColor=18181B" alt="Dataset HF v1.3.0" /></a>
   <a href="https://huggingface.co/south-estonian-nlp/south-estonian-giellalt"><img src="https://img.shields.io/badge/GIELLALT-v3.8.1%20FST-D91C2B?style=flat-square&labelColor=18181B" alt="GiellaLT v3.8.1 FST" /></a>
   <a href="#quick-start"><img src="https://img.shields.io/badge/LOCAL-NO%20API%20KEYS-FAF8F4?style=flat-square&labelColor=18181B" alt="Runs locally, no API keys" /></a>
 </p>
@@ -49,7 +49,7 @@ Frontier models already write surprisingly good Võro and decent Mulgi. What is 
 </div>
 
 > [!NOTE]
-> **Pre-1.0:** Tools and versioned Hugging Face dataset releases (`v1.2.0`, `giella-v3.8.1`) are actively improved over time. Pin `VRO_DATA_REV` if you need a fixed, reproducible snapshot.
+> **Pre-1.0:** Tools and versioned Hugging Face dataset releases (`v1.3.0`, `giella-v3.8.1`) are actively improved over time. Pin `VRO_DATA_REV` if you need a fixed, reproducible snapshot.
 
 ---
 
@@ -99,6 +99,8 @@ What comes from where:
 | Offline translation (Väike Vanker) | `pip install 'south-estonian-mcp[local-mt]'`, then `setup --mt`; offline MT across `vro`, `seto`, `mulgi`, `et`, `en`, and `fi` in all directions |
 | Search by meaning | `pip install 'south-estonian-mcp[semantic]'`, then `setup --semantic` |
 
+When you upgrade from server 0.3.0 or older, run `south-estonian-mcp setup --data --semantic --force` once. Search by meaning needs data `v1.3.0` and the new model together.
+
 ### Docker
 
 ```sh
@@ -130,7 +132,7 @@ Deploy a private stateless HTTP endpoint that **scales to zero on Modal's free t
 
 ## Language Coverage
 
-Coverage in the `v1.2.0` Hugging Face release (`south-estonian-nlp/south-estonian-mcp-data`) + `giella-v3.8.1` runtime bundle:
+Coverage in the `v1.3.0` Hugging Face release (`south-estonian-nlp/south-estonian-mcp-data`) + `giella-v3.8.1` runtime bundle:
 
 | Variety | Code | Dictionary &amp; WordNet | Attested Corpus | Parallel Pairs | Grammar &amp; Leakage Rules | GiellaLT v3.8.1 *(optional)* |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -193,14 +195,14 @@ See [DEPLOY.md](https://github.com/south-estonian-nlp/south-estonian-mcp/blob/ma
 
 ## Datasets & Licensing
 
-Two `v1.2.0` dataset editions are hosted on Hugging Face ([`south-estonian-nlp/south-estonian-mcp-data`](https://huggingface.co/datasets/south-estonian-nlp/south-estonian-mcp-data)). **Both are for noncommercial use**, because they include SMUGRI-4 material under CC BY-NC-SA 4.0. `research` also includes text captured from websites, which keeps its own source terms. Every corpus text, translation and definition has a vector for semantic search.
+Two `v1.3.0` dataset editions are hosted on Hugging Face ([`south-estonian-nlp/south-estonian-mcp-data`](https://huggingface.co/datasets/south-estonian-nlp/south-estonian-mcp-data)). **Both are for noncommercial use**, because they include SMUGRI-4 material under CC BY-NC-SA 4.0. `research` also includes text captured from websites, which keeps its own source terms. Every corpus text, translation and definition has a vector for semantic search.
 
 | Component | Edition / Tag | Scope &amp; Terms | Notes |
 | :--- | :---: | :---: | :--- |
 | **Project Code** | `v0.3.0` | **MIT** | Python server, scripts, docs, tests, Modal app ([LICENSE](https://github.com/south-estonian-nlp/south-estonian-mcp/blob/main/LICENSE)) |
 | **Language Identification Model** | in the package | **Apache-2.0** | Weights of [south-estonian-langid](https://huggingface.co/south-estonian-nlp/south-estonian-langid) |
-| **Open Dataset** | `v1.2.0` / `open` | **Noncommercial** *(open licences incl. CC BY-NC-SA 4.0)* | 87,199 dict entries, 377,601 sentences, 77,460 human parallel pairs, `south-estonian-embeddings` v3 vectors. No scraped website text. Install: `south-estonian-mcp setup --edition open` |
-| **Research Dataset** *(default)* | `v1.2.0` / `research` | **Noncommercial research only** | The open dataset plus 24 captured website sources whose reuse terms are unknown: 87,199 dict entries, 385,356 sentences, 78,301 human parallel pairs, `south-estonian-embeddings` v3 vectors |
+| **Open Dataset** | `v1.3.0` / `open` | **Noncommercial** *(open licences incl. CC BY-NC-SA 4.0)* | 87,199 dict entries, 377,601 sentences, 77,460 human parallel pairs, `south-estonian-embeddings` v3 vectors. No scraped website text. Install: `south-estonian-mcp setup --edition open` |
+| **Research Dataset** *(default)* | `v1.3.0` / `research` | **Noncommercial research only** | The open dataset plus 24 captured website sources whose reuse terms are unknown: 87,199 dict entries, 385,356 sentences, 78,301 human parallel pairs, `south-estonian-embeddings` v3 vectors |
 | **South Estonian WordNet** | `LE-WordNet v0.1.2` | **CC BY 4.0** *(source dictionaries keep their own terms)* | Bundled `lewn-public.xml`: 252,783 senses for 59,297 concepts, linked to Estonian Wordnet 2.7.0 &amp; Open English WordNet / CILI |
 | **GiellaLT Runtime** | `giella-v3.8.1` | **GPL-3.0** | Separate optional FST/speller bundle for Võro, Seto, and Mulgi ([GiellaLT](https://giellalt.github.io/)) |
 

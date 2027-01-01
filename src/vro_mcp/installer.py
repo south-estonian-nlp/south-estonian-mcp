@@ -19,7 +19,7 @@ from .south_estonian_wordnet import SouthEstonianWordNet
 
 HUB = "https://huggingface.co"
 DATA_REPO = os.getenv("VRO_DATA_HF_REPO", "south-estonian-nlp/south-estonian-mcp-data")
-DATA_REVISION = os.getenv("VRO_DATA_REV", "v1.2.0")
+DATA_REVISION = os.getenv("VRO_DATA_REV", "v1.3.0")
 GIELLA_REPO = os.getenv("VRO_GIELLA_HF_REPO", "south-estonian-nlp/south-estonian-giellalt")
 GIELLA_REVISION = os.getenv("VRO_GIELLA_HF_REVISION", "giella-v3.8.1")
 MT_REPO, MT_REVISION = "south-estonian-nlp/vaike-vanker", "a8a42221ff2ce7122472774f5776f9271061217e"
